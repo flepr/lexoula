@@ -5,6 +5,7 @@ import { $, esc, today, shuffle, pickOne, norm, stripAcc, capFirst, lowFirst, to
 import { TTS, say, stopSpeech, ICON_SAY } from "./tts.js";
 import { showKbHelp, looksLatin } from "./keyboard.js";
 import { headword, meaning, speakForm, sayBtn, starBtn } from "./ui.js";
+import { celebration, answersToday } from "./streak.js";
 
 let onEnd = () => {};
 export const setSessionEnd = (fn) => (onEnd = fn);
@@ -134,7 +135,7 @@ function finishBuild(chosen) {
 export function startSession(opts = {}) {
   const items = buildSession(opts);
   if (!items.length) { toast(opts.star ? t("no_starred_words") : t("nothing_to_review")); return; }
-  S.session = { items, i: 0, results: [], wrong: new Set(), retried: new Set(), answered: false };
+  S.session = { items, i: 0, results: [], wrong: new Set(), retried: new Set(), answered: false, before: answersToday() };
   document.body.style.overflow = "hidden";
   drawQ();
 }
@@ -362,6 +363,7 @@ function drawSummary() {
   const wrong = [...s.wrong].map((id) => S.byId.get(id)).filter(Boolean);
   const { due } = dueInfo();
   shell(`<div class="summary">
+    ${celebration(s.before)}
     <span class="eyebrow">${esc(t("finished"))}</span>
     <span class="score">${ok}<span class="muted"> / ${n}</span></span>
     <p>${esc(ok === n ? t("no_errors") : t("to_rework", { n: n - ok }))} ${due ? esc(t("left_today", { n: due })) : ""}</p>

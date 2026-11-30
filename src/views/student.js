@@ -1,6 +1,6 @@
 // Vues élève : aujourd'hui, vocabulaire, lecture, progrès et réglages
 import { sb } from "../supabase.js";
-import { S, level, isStar, dueInfo, markKnown, streakCount, latestAdded, latestWords, lastOnlyToday, customToday, lessonOn, isNewLesson, wordsOfLessons, scopeWords, saveProfile, loadWords, loadLists, loadGroups, isStaff, readableTexts } from "../store.js";
+import { S, level, isStar, dueInfo, markKnown, streakCount, bestStreak, latestAdded, latestWords, lastOnlyToday, customToday, lessonOn, isNewLesson, wordsOfLessons, scopeWords, saveProfile, loadWords, loadLists, loadGroups, isStaff, readableTexts } from "../store.js";
 import { t, pick, LANGS, LANG_LABELS, LOCALES, getLang, setLang, setTrLang, getTrLang, rememberLang } from "../i18n.js";
 import { THEME_IDS, themeName, themeGr } from "../themes.js";
 import { $, esc, today, addDays, stripAcc, toast, confirmBox, parseWordLines, creditHtml, nameCase } from "../util.js";
@@ -10,6 +10,7 @@ import { renderReaderView, readerStopped, openShareSheet } from "../reader.js";
 import { showKbHelp } from "../keyboard.js";
 import { headword, meaning, speakForm, sayBtn, starBtn } from "../ui.js";
 import { startSession } from "../session.js";
+import { streakCard, streakFlame, daysLabel, openStreakSheet, colon } from "../streak.js";
 import { installCard, bindInstallCard, installSettingsCard, bindInstallSettings } from "../install.js";
 
 const LEVELS = [
@@ -38,7 +39,6 @@ export function renderHome(el) {
   const size = S.settings.size || 15;
   const done = S.activity.get(today());
   const starred = S.words.filter((w) => isStar(w.id));
-  const days14 = Array.from({ length: 14 }, (_, i) => addDays(today(), i - 13));
   const txt = readableTexts().find((x) => x.status === "ready");
   const noGroup = !S.memberOf?.size && !isStaff();
 
@@ -48,6 +48,7 @@ export function renderHome(el) {
     ${installCard()}
     ${S.pending ? `<p class="notice">${esc(t("preparing", { n: S.pending }))}</p>` : ""}
     ${S.words.length ? `
+    ${streakCard()}
     <div class="card today">
       <span class="eyebrow">${esc(t("session_card"))} · ${esc(t("n_questions", { n: size, m: Math.round(size * 0.7) }))}</span>
       <div class="nums">
@@ -55,7 +56,7 @@ export function renderHome(el) {
         <div class="num"><b>${fresh}</b><span>${esc(t("never_seen"))}</span></div>
         <div class="num"><b>${done ? done.n : 0}</b><span>${esc(t("answers_today"))}</span></div>
       </div>
-      <button class="btn" id="start">${esc(done ? t("again") : t("start"))}</button>
+      <button class="btn" id="start">${esc(done && done.n >= size ? t("again") : t("start"))}</button>
       ${custom ? `<div class="lchosen">${SLIDERS}
         <span class="lc-txt"><b>${esc(nb(t("lessons_chosen", { a: chosen.length, b: S.lessons.length })).replace(/(\d+) (\S+) (\d+)/, "$1\u00a0$2\u00a0$3"))}</b><span>${esc(t("lessons_chosen_sub", { n: wordsOfLessons(chosen).length }))}</span></span>
         <button type="button" class="lc-edit" id="lcedit">${esc(t("modify"))}</button>
@@ -67,7 +68,6 @@ export function renderHome(el) {
       </div>
       ${lastOnly ? `<p class="lsw-hint">${esc(t("last_only_hint", { d: fmtDate(last), n: newest.length }))}</p>` : ""}
       ${S.lessons.length > 1 ? `<button type="button" class="lc-open" id="lcopen">${SLIDERS}${esc(t("choose_lessons"))}</button>` : ""}` : ""}
-      <div class="days" aria-label="${esc(t("last14"))}">${days14.map((d) => `<i class="day${S.activity.get(d)?.n > 0 ? " on" : ""}${d === today() ? " today" : ""}" title="${esc(fmtDate(d))}"></i>`).join("")}</div>
     </div>
     <div class="card stack">
       <div class="toolbar"><span class="eyebrow">${esc(t("latest_list"))} · ${esc(fmtDate(last))} · ${newest.length}</span></div>
@@ -83,6 +83,7 @@ export function renderHome(el) {
     ${txt ? textCard(txt, "open-last") : ""}` : (noGroup ? "" : `<div class="card"><p class="muted">${esc(t("no_words"))}</p></div>`)}`;
 
   $("#start")?.addEventListener("click", () => startSession());
+  $("#skcard")?.addEventListener("click", openStreakSheet);
   $("#see-new")?.addEventListener("click", () => { S.lex.filter = "week"; nav("words"); });
   $("#lastsess")?.addEventListener("click", () => startSession({ last: true }));
   const setLastOnly = async (on) => {
@@ -377,7 +378,8 @@ export function renderProgress(el) {
   const used = THEME_IDS.filter((id) => S.words.some((w) => w.th === id));
   const myGroups = S.groups.filter((g) => S.memberOf?.has(g.id));
   el.innerHTML = `
-    <div><span class="eyebrow">${esc(t("n_in_notebook", { n: S.words.length }))} · ${streakCount()} ${esc(t("streak"))}</span><h2>${esc(t("progress_title"))}</h2></div>
+    <div><span class="eyebrow">${esc(t("n_in_notebook", { n: S.words.length }))}</span><h2>${esc(t("progress_title"))}</h2></div>
+    <button type="button" class="card streakmini" id="skmini">${streakFlame(40)}<span class="sk-txt"><span class="sk-num"><b>${streakCount()}</b><span>${esc(daysLabel(streakCount()))}</span></span><span class="muted small">${esc(t("streak_best"))}${colon()}${Math.max(bestStreak(), streakCount())}</span></span><span class="sk-chev" aria-hidden="true">›</span></button>
     <div class="card stack">
       <div class="levels" role="img">${LEVELS.map((l) => `<i style="width:${(c[l.k] / n) * 100}%;background:${l.c}"></i>`).join("")}</div>
       <div class="legend">${LEVELS.map((l) => `<span><i style="background:${l.c}"></i>${esc(t(l.key))}<b>${c[l.k]}</b></span>`).join("")}</div>
@@ -423,6 +425,7 @@ export function renderProgress(el) {
       <div class="btnrow"><button class="btn ghost" id="so">${esc(t("sign_out"))}</button><button class="btn ghost dangertext" id="del">${esc(t("delete_account"))}</button></div>
     </div>`;
 
+  $("#skmini").onclick = openStreakSheet;
   // langue maternelle (traductions) : l'interface suit, sauf si elle est en grec
   $("#sl").onchange = async (e) => {
     if (getLang() === "el") setTrLang(e.target.value); else setLang(e.target.value);

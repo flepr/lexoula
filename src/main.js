@@ -7,6 +7,7 @@ import { t, setLang, getLang, initLang, rememberLang } from "./i18n.js";
 import { $, esc, toast } from "./util.js";
 import { onStarChange } from "./ui.js";
 import { setSessionEnd } from "./session.js";
+import { streakPill, pillLabel, openStreakSheet } from "./streak.js";
 import { stopSpeech, loadAudioIndex } from "./tts.js";
 import { readerStopped } from "./reader.js";
 import { renderLogin } from "./views/login.js";
@@ -118,7 +119,7 @@ function shell() {
   app.innerHTML = `
     <header class="top"><div class="wrap">
       <div class="brand" lang="el">Λεξούλα</div>
-      <div class="streak" id="streak"></div>
+      <button type="button" class="streak" id="streak" hidden></button>
     </div></header>
     <main class="wrap" id="main">${VIEWS.map((v) => `<section data-view="${v}" id="v-${v}" hidden></section>`).join("")}</main>
     <nav class="tabs" aria-label="Λεξούλα"><div class="wrap" style="grid-template-columns:repeat(${tabs.length},1fr)">
@@ -152,9 +153,14 @@ setNavigator(go);
 window.addEventListener("lx:lang", () => { if (!S.ready) return; const v = S.view; shell(); go(v); });
 
 function render() {
-  const n = streakCount();
+  // série de jours : flamme dans l'en-tête (grise tant qu'il n'y a pas eu de réponse aujourd'hui)
   const st = $("#streak");
-  if (st) st.innerHTML = n ? `<b>${n}</b> ${esc(t("streak"))}` : "";
+  if (st) {
+    st.hidden = !S.words.length && !streakCount();
+    st.innerHTML = streakPill();
+    st.setAttribute("aria-label", pillLabel());
+    st.onclick = openStreakSheet;
+  }
   const el = $(`#v-${S.view}`);
   if (!el) return;
   if (S.view === "today") renderHome(el);

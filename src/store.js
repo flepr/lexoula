@@ -246,6 +246,13 @@ export function streakCount() {
   while (S.activity.get(d)?.n > 0) { n++; d = addDays(d, -1); }
   return n;
 }
+// plus longue série sur l'historique chargé (400 derniers jours)
+export function bestStreak() {
+  const days = [...S.activity.entries()].filter(([, a]) => a?.n > 0).map(([d]) => d).sort();
+  let best = 0, run = 0, prev = null;
+  for (const d of days) { run = prev && addDays(prev, 1) === d ? run + 1 : 1; if (run > best) best = run; prev = d; }
+  return best;
+}
 
 // Date du dernier cours : la leçon la plus récente (my_lessons), sinon la date d'ajout la plus récente des mots
 export const latestAdded = () => S.lessons?.length ? S.lessons.reduce((m, l) => (l.date > m ? l.date : m), "")
