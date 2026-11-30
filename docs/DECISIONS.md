@@ -229,3 +229,13 @@ remplacée reste visible, barrée ou suivie de « remplacée le … ».
   `corrected`. Restent tels quels : verbes impersonnels (νυχτώνει), expressions figées (κόβει την ανάσα), noms surtout
   au pluriel (τα κάλαντα), adverbes. Si cette forme de dictionnaire existe déjà dans le dictionnaire partagé, la liste
   est rattachée au mot existant et le doublon est supprimé (jamais s'il a déjà une progression).
+- 30/11/2026 — **Série de jours (streak)**, sur le modèle de Duolingo, à la place des petits carrés des 14 derniers
+  jours (incompris). Un jour compte dès **une seule réponse**, mais l'interface ne le dit jamais : tout ce que voit
+  l'élève pousse à faire la **session du jour complète** (« questions par session », 15 par défaut) — barre « Session
+  du jour 0 / 15 » sous le chiffre, messages « Fais ta session du jour pour prolonger ta série », « Encore N réponses
+  pour finir ta session du jour », « Session du jour terminée. À demain ! », règle de la fiche « Fais ta session chaque
+  jour… Si tu passes une journée sans réviser, elle repart de zéro ». La flamme s'allume dès la première réponse,
+  sans explication. Couleur orange (nouvelle dans l'appli, réservée à la série). Flamme « vivante » en trois couches
+  (piste A) ; à partir de **7 jours**, étincelles autour de la flamme. Pas de flamme violette ni dorée pour les paliers
+  suivants, pas de « gel de série ». Célébration (grande flamme, chiffre, 7 derniers jours, record) en fin de session,
+  seulement quand cette session termine la session du jour.

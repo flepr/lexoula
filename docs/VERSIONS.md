@@ -11,6 +11,7 @@ Avant : versions de test 0.x sur `flepr.github.io/lexoula/` (en ligne depuis le 
 
 | Version | Date | Contenu |
 |---|---|---|
+| **1.9.0** | 01/12/2026 | Série de jours : flamme dans l'en-tête, carte « jours d'affilée » avec la session du jour (barre 0/15), fiche « Ma série », célébration en fin de session ; les petits carrés des 14 derniers jours disparaissent |
 | 1.8.3 | 17/11/2026 | Worker IA : une forme conjuguée ou fléchie saisie par le professeur est ramenée à sa forme de dictionnaire ; doublons du dictionnaire partagé fusionnés |
 | 1.8.2 | 13/11/2026 | Admin : la pause générale des textes automatiques passe tout en bas de l'onglet Τάξεις, sous la liste des comptes |
 | 1.8.1 | 11/11/2026 | Numéro de version dans À propos ; aide « clavier grec » dans la langue de l'interface, accents corrigés sur iPhone |
