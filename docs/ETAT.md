@@ -1,6 +1,6 @@
 # Λεξούλα — état du projet
 
-Mis à jour le 01/12/2026. Document vivant : à mettre à jour à la fin de chaque session de travail
+Mis à jour le 02/12/2026. Document vivant : à mettre à jour à la fin de chaque session de travail
 (voir `CLAUDE.md`). Décisions : `docs/DECISIONS.md`. Réglages des services : `docs/CONFIGURATION.md`.
 
 ## En bref
@@ -51,7 +51,7 @@ Objectif : mise en service pour le groupe Ομαδικό Β2 début novembre 202
 2. Sécurité des comptes.
 3. ~~Progression de l'appli artifact~~ : importée le 24/10 dans le compte Microsoft (28 mots, 3 jours),
    par lien à usage unique (`src/importer.js`).
-4. Notifications, à lancer à l'activation du domaine (29/10) : rappel de révision, nouveaux mots du cours,
+4. Notifications, cadrées le 02/12 (voir `DECISIONS.md`) : rappel de révision, nouveaux mots du cours,
    nouveaux textes (aussi importants l'un que l'autre ; notifications web, e-mail en secours).
    L'interface affiche « bientôt disponible ». Rien n'est encore construit : clés VAPID, table des
    abonnements, préférences et fuseau horaire, `sw.js`, réglages en 8 langues, envoi par pg_cron.
@@ -84,6 +84,8 @@ Objectif : mise en service pour le groupe Ομαδικό Β2 début novembre 202
 - Domaine `lexoula.gr` : renouvellement annuel chez Gandi.
 
 ## Journal
+- **02/12/2026** — Notifications cadrées avec Fabien (rappel quotidien à 17 h par défaut, adapté à la session du jour, espacé puis arrêté après 14 jours d'inactivité, notifications séparées pour les nouveaux mots et les nouveaux textes) ; décision dans `DECISIONS.md`. Construction à suivre (version 1.10.0, sous réserve de l'accord de Fabien).
+- **01/12/2026 (après-midi)** — Leçon « Μάθημα 10 » (cours Β2 du 30/11, 40 mots, Quizlet de Στέφανος) importée par Claude via le connecteur Supabase (`submit_list` au nom du compte admin, classe « Ομαδικό Β2 φθινόπωρο 2026 », traitement en lot ; liste `18caaca5-8ce8-48a6-9c1e-32652b71b4af`). 2 mots déjà dans le dictionnaire (αξιοποιώ, ενισχύω), 38 enrichis en ≈ 13 min ; relecture des phrases à trous et texte court lancés en lot. Coût IA ≈ 0,25 $ à l'enrichissement, hors audio. Saisie gardée telle que dans le Quizlet (« Ι » grec corrigé en « I » latin dans « I get away with »). À surveiller : σερί traduit « d'affilée ; sans arrêt » (le sens « série » n'apparaît pas).
 - **01/12/2026** — Version **1.9.0** : série de jours sur le modèle de Duolingo (maquettes validées par Fabien sur un canevas : flamme « vivante » en trois couches, orange, étincelles dès 7 jours). Les petits carrés des 14 derniers jours sont retirés de la carte de session. Une seule réponse suffit pour garder la série, mais l'interface pousse toujours à finir la session du jour (barre 0/15, messages, célébration) ; voir `DECISIONS.md`. Au passage, le bouton de la session du jour reste « Commencer la session » tant que la session du jour n'est pas finie (avant : « Encore une session » dès la première réponse). Textes en 8 langues et en grec (« σερί »), pluriels du russe et du polonais par `Intl.PluralRules`.
 - **24/11/2026** — Leçon « Μάθημα 9 » (cours Β2 du 23/11, 32 mots, Quizlet de Στέφανος) importée par Claude via le connecteur Supabase (`submit_list` au nom du compte admin, traitement en lot) : 3 mots déjà dans le dictionnaire (μετακόμιση, τάρανδος, σώζω), 29 enrichis en ≈ 9 min ; texte court « Μετακόμιση πριν από τα Χριστούγεννα » écrit et relu, traduction en cours. Coût IA ≈ 0,32 $ hors audio.
 - **17/11/2026** — Version **1.8.3** (correctif) : le worker ramène toute forme conjuguée ou fléchie saisie par le professeur à sa forme de dictionnaire (cas de « εγκαταστάθηκα » dans le Quizlet de la leçon 8 → « εγκαθίσταμαι »), sauf verbes impersonnels, expressions figées, noms surtout au pluriel et adverbes. Avant, la consigne « garder le choix du professeur s'il est correct » pouvait laisser l'aoriste. Si la forme de dictionnaire existe déjà, la liste est rattachée au mot existant et le doublon supprimé (`mergeIntoExisting()`, aucun appel IA de plus). Aucun changement de base. Décision dans `DECISIONS.md`.

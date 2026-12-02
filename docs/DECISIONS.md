@@ -239,3 +239,10 @@ remplacée reste visible, barrée ou suivie de « remplacée le … ».
   (piste A) ; à partir de **7 jours**, étincelles autour de la flamme. Pas de flamme violette ni dorée pour les paliers
   suivants, pas de « gel de série ». Célébration (grande flamme, chiffre, 7 derniers jours, record) en fin de session,
   seulement quand cette session termine la session du jour.
+- 02/12/2026 — **Notifications, cadrage** (sur le modèle de Duolingo, ton convivial sans excès, dans la langue de
+  l'interface). Rappel quotidien à l'heure choisie par l'élève, **17 h par défaut**. Proposé à la **fin de la
+  première session complète** (écran d'activation avec choix de l'heure) ; carte sur l'accueil pour les élèves déjà
+  inscrits ; toujours modifiable dans les réglages. Rappel **adapté** : session du jour finie → rien ; commencée →
+  « Plus que N mots pour finir ta session » ; rien fait → rappel normal. Élève inactif : un rappel par jour pendant
+  3 jours, puis J5, J7, J10, J14 (7 rappels) ; le dernier annonce qu'on arrête ; tout repart dès qu'il revient.
+  **Nouveaux mots du cours** et **nouveaux textes** : notifications **séparées**, envoyées quand ils sont prêts.
