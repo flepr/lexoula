@@ -6,6 +6,7 @@ import { TTS, say, stopSpeech, ICON_SAY } from "./tts.js";
 import { showKbHelp, looksLatin } from "./keyboard.js";
 import { headword, meaning, speakForm, sayBtn, starBtn } from "./ui.js";
 import { celebration, answersToday } from "./streak.js";
+import { shouldOffer, showNotifStep, warmUp } from "./notify.js";
 
 let onEnd = () => {};
 export const setSessionEnd = (fn) => (onEnd = fn);
@@ -371,7 +372,10 @@ function drawSummary() {
   </div>`, `<button class="btn" id="sdone">${esc(t("done"))}</button>${due ? `<button class="btn ghost" id="smore">${esc(t("continue_more", { n: Math.min(due, S.settings.size || 15) }))}</button>` : ""}`);
   document.querySelector(".pbar i").style.width = "100%";
   document.querySelector(".scount").textContent = `${n}/${n}`;
-  $("#sdone").onclick = endSession;
+  // première session du jour complète et rappels jamais proposés : on les propose en quittant l'écran (02/12/2026)
+  const offer = !!celebration(s.before) && shouldOffer();
+  if (offer) warmUp();
+  $("#sdone").onclick = offer ? () => showNotifStep(endSession) : endSession;
   const m = $("#smore");
   if (m) m.onclick = () => { S.session = null; startSession(); };
 }

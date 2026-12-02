@@ -16,6 +16,7 @@ import { renderGate } from "./views/gate.js";
 import { renderHome, renderWords, renderTexts, renderProgress, setNavigator, refreshWordList } from "./views/student.js";
 import { renderTeacher } from "./views/teacher.js";
 import { startReminders, shouldOfferInstallStep, renderInstallStep, inAppBrowser } from "./install.js";
+import { syncOnStart } from "./notify.js";
 import { renderInApp } from "./views/inapp.js";
 import { captureImport, runPendingImport } from "./importer.js";
 
@@ -224,6 +225,7 @@ async function startApp() {
     if (justOnboarded && shouldOfferInstallStep()) { justOnboarded = false; return renderInstallStep(app, { onDone: open }); }
     startReminders(); // comptes déjà inscrits : le calendrier des rappels d'installation part d'aujourd'hui
     open();
+    syncOnStart(); // notifications : abonnement de l'appareil et fuseau horaire à jour
     runPendingImport().then((ok) => { if (ok) render(); }).catch((e) => console.warn(e));
   } catch (e) {
     console.error(e);

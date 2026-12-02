@@ -516,3 +516,12 @@ main.pubmain { display: flex; flex-direction: column; gap: 18px; padding-block: 
 .cta h3 { margin: 0; font: 500 21px/1.25 var(--f-display); }
 .cta p { margin: 0; }
 .toast.pubtoast { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+/* notifications (02/12/2026) : cloche, écran d'activation, carte de l'accueil, champ d'heure */
+.nfbell { display: grid; place-items: center; width: 64px; height: 64px; margin: 4px auto 0; border-radius: 50%; background: var(--surface-2); color: var(--accent); }
+.nfbell svg { width: 32px; height: 32px; }
+.nfbell.small { width: 40px; height: 40px; margin: 0; flex: none; }
+.nfbell.small svg { width: 20px; height: 20px; }
+.nfrow { display: flex; align-items: center; gap: 12px; }
+.nfrow p { margin: 0; }
+.nfstep .setting { justify-content: space-between; }
+input.ntime { width: auto; min-width: 108px; font: 600 17px var(--f-ui); text-align: center; padding: 8px 10px; }

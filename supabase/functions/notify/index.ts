@@ -72,6 +72,7 @@ async function deliver(db: SupabaseClient, vapid: Vapid, subs: Sub[], payload: R
 // ───────────────────────────── passage planifié
 async function run(db: SupabaseClient) {
   const now = new Date();
+  const vapid = await getVapid(db); // crée la paire de clés au tout premier passage
   const { data: subs, error } = await db.from("push_subs").select("endpoint, user_id, p256dh, auth, fails");
   if (error) throw new Error(JSON.stringify(error));
   if (!subs?.length) return { users: 0, sent: 0 };
@@ -105,7 +106,6 @@ async function run(db: SupabaseClient) {
   const texts = await inChunks<{ id: string; group_id: string; title: string; created_at: string }>(groupIds,
     (c) => db.from("texts").select("id, group_id, title, created_at").eq("status", "ready").in("group_id", c).gte("created_at", freshFrom));
 
-  const vapid = await getVapid(db);
   let sent = 0;
   for (const p of profiles) {
     const u = {

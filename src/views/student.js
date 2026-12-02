@@ -12,6 +12,7 @@ import { headword, meaning, speakForm, sayBtn, starBtn } from "../ui.js";
 import { startSession } from "../session.js";
 import { streakCard, streakFlame, daysLabel, openStreakSheet, colon } from "../streak.js";
 import { installCard, bindInstallCard, installSettingsCard, bindInstallSettings } from "../install.js";
+import { notifCard, bindNotifCard, notifSettingsCard, bindNotifSettings } from "../notify.js";
 
 const LEVELS = [
   { k: "new", key: "lv_new", c: "var(--lv-new)" },
@@ -45,7 +46,7 @@ export function renderHome(el) {
   el.innerHTML = `
     <div><span class="eyebrow">${esc(new Date().toLocaleDateString(LOCALES[getLang()], { weekday: "long", day: "numeric", month: "long" }))}</span>
     <p class="hello" lang="el">${esc(hello)}</p></div>
-    ${installCard()}
+    ${installCard() || notifCard()}
     ${S.pending ? `<p class="notice">${esc(t("preparing", { n: S.pending }))}</p>` : ""}
     ${S.words.length ? `
     ${streakCard()}
@@ -107,6 +108,7 @@ export function renderHome(el) {
   $("#open-last")?.addEventListener("click", () => { S.reading = txt.id; nav("read"); });
   bindJoin(el);
   bindInstallCard(el);
+  bindNotifCard(el);
 }
 
 // ───────────────────────────────── choisir les leçons à réviser (09/11/2026)
@@ -409,8 +411,8 @@ export function renderProgress(el) {
       <div class="setting"><span>${esc(t("writing_ex"))}<br><button class="link small" type="button" id="kbhelp">${esc(t("kb_howto"))}</button></span><div class="seg" id="segtype"><button data-v="1" aria-pressed="${!S.settings.noTyping}">${esc(t("yes"))}</button><button data-v="0" aria-pressed="${!!S.settings.noTyping}">${esc(t("no"))}</button></div></div>
       <label class="setting switch"><span><b>${esc(t("share_progress"))}</b><br><span class="muted small">${esc(t("share_help"))}</span></span>
         <input type="checkbox" id="share" ${S.profile?.share_progress ? "checked" : ""}></label>
-      <p class="muted small">${esc(t("reminders_soon"))}</p>
     </div>
+    ${notifSettingsCard()}
     <div class="card stack"><span class="eyebrow">${esc(t("my_classes"))}</span>
       ${myGroups.map((g) => `<div class="setting"><span>${esc(g.name)}${g.level ? ` · ${esc(g.level)}` : ""}</span><button class="btn small ghost" data-leave="${esc(g.id)}">${esc(t("leave"))}</button></div>`).join("") || `<p class="muted small">${esc(t("no_class"))}</p>`}
       <form id="jf" class="inline" novalidate><label class="sr" for="jc">${esc(t("class_code"))}</label>
@@ -450,6 +452,7 @@ export function renderProgress(el) {
   $("#segtype").onclick = async (e) => { const b = e.target.closest("[data-v]"); if (!b) return; await saveProfile({ settings: { ...S.settings, noTyping: b.dataset.v === "0" } }); renderProgress(el); };
   $("#kbhelp").onclick = () => showKbHelp();
   bindInstallSettings(el);
+  bindNotifSettings(el, () => renderProgress(el));
   $("#share").onchange = async (e) => { await saveProfile({ share_progress: e.target.checked }); toast(t("saved")); };
   el.querySelectorAll("[data-leave]").forEach((b) => b.onclick = async () => {
     if (!(await confirmBox(t("leave_confirm"), t("leave"), t("cancel")))) return;
