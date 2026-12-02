@@ -246,3 +246,9 @@ remplacée reste visible, barrée ou suivie de « remplacée le … ».
   « Plus que N mots pour finir ta session » ; rien fait → rappel normal. Élève inactif : un rappel par jour pendant
   3 jours, puis J5, J7, J10, J14 (7 rappels) ; le dernier annonce qu'on arrête ; tout repart dès qu'il revient.
   **Nouveaux mots du cours** et **nouveaux textes** : notifications **séparées**, envoyées quand ils sont prêts.
+- 02/12/2026 — Notifications livrées en **version majeure 2.0.0** (choix de Fabien). Réglages par défaut annoncés
+  à Fabien avant la construction : nouveaux mots et nouveaux textes jamais entre 21 h et 9 h (heure de l'élève, envoi reporté à 9 h) ;
+  nouveaux mots toujours annoncés, nouveaux textes seulement si l'élève a été actif dans les 14 derniers jours (le plus
+  récent seulement s'il y en a plusieurs). Choix de Claude, à confirmer : l'interrupteur « Rappel quotidien » coupe tout. Aucune action manuelle :
+  la paire de clés VAPID est créée par la fonction et gardée dans la base. Sur iPhone, Web Push n'existe que dans
+  l'appli installée : ailleurs, la carte d'installation reste la seule invitation ; l'e-mail de secours viendra avec Brevo.
