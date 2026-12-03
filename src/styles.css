@@ -158,6 +158,14 @@ details > summary { cursor: pointer; font-weight: 600; list-style: none; }
 details > summary::before { content: "＋ "; color: var(--accent); }
 details[open] > summary::before { content: "－ "; }
 details[open] > summary { margin-bottom: 12px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+/* carte repliable à chevron (Πρόοδος › Ανά θέμα) : › replié, ⌄ déplié */
+details.fold > summary { display: flex; align-items: center; gap: 8px; font-weight: inherit; }
+details.fold > summary::before { content: none; }
+details.fold[open] > summary { margin-bottom: 4px; }
+.fold-chev { margin-left: auto; font-size: 26px; line-height: 1; color: var(--muted); transition: transform .2s; }
+details.fold[open] .fold-chev { transform: rotate(90deg); }
+details.fold .trow:last-child { border-bottom: 0; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 60; background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 10px; font: 500 14px var(--f-ui); max-width: 90vw; }
 .mutetip { z-index: 80; width: min(420px, 92vw); max-width: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; font-weight: 500; line-height: 1.4; }
 .mutetip p { margin: 0; }

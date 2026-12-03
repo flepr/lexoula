@@ -11,6 +11,7 @@ Avant : versions de test 0.x sur `flepr.github.io/lexoula/` (en ligne depuis le 
 
 | Version | Date | Contenu |
 |---|---|---|
+| 2.0.1 | 03/12/2026 | Πρόοδος : la carte « Ανά θέμα » est repliée par défaut (chevron › / ⌄) |
 | **2.0.0** | 02/12/2026 | Notifications : rappel quotidien à l'heure choisie (17 h par défaut), adapté à la session du jour, espacé puis arrêté après 14 jours sans activité ; nouveaux mots du cours et nouveaux textes. Proposées après la première session complète, carte sur l'accueil, réglages dans Πρόοδος. Version majeure, choix de Fabien |
 | 1.9.0 | 01/12/2026 | Série de jours : flamme dans l'en-tête, carte « jours d'affilée » avec la session du jour (barre 0/15), fiche « Ma série », célébration en fin de session ; les petits carrés des 14 derniers jours disparaissent |
 | 1.8.3 | 17/11/2026 | Worker IA : une forme conjuguée ou fléchie saisie par le professeur est ramenée à sa forme de dictionnaire ; doublons du dictionnaire partagé fusionnés |

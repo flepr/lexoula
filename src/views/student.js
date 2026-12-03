@@ -371,6 +371,7 @@ function openSheet(id) {
 }
 
 // ───────────────────────────────── progrès et réglages
+let themesOpen = false;
 export function renderProgress(el) {
   const n = S.words.length || 1;
   const c = { new: 0, weak: 0, mid: 0, ok: 0 };
@@ -393,9 +394,9 @@ export function renderProgress(el) {
         <div class="num"><b>${ans}</b><span>${esc(t("answers"))}</span></div>
         <div class="num"><b>${ans ? Math.round((ok / ans) * 100) : 0} %</b><span>${esc(t("success"))}</span></div>
       </div></div>
-    ${used.length ? `<div class="card"><span class="eyebrow">${esc(t("by_theme"))}</span>
+    ${used.length ? `<details class="card fold" id="bytheme" ${themesOpen ? "open" : ""}><summary><span class="eyebrow">${esc(t("by_theme"))}</span><span class="fold-chev" aria-hidden="true">›</span></summary>
       ${used.map((id) => { const ws = S.words.filter((w) => w.th === id); const k = { new: 0, weak: 0, mid: 0, ok: 0 }; ws.forEach((w) => k[level(w.id)]++);
-        return `<div class="trow"><span>${esc(themeName(id))}</span><div class="levels bar">${LEVELS.map((l) => `<i style="width:${(k[l.k] / ws.length) * 100}%;background:${l.c}"></i>`).join("")}</div><b>${k.ok}/${ws.length}</b></div>`; }).join("")}</div>` : ""}
+        return `<div class="trow"><span>${esc(themeName(id))}</span><div class="levels bar">${LEVELS.map((l) => `<i style="width:${(k[l.k] / ws.length) * 100}%;background:${l.c}"></i>`).join("")}</div><b>${k.ok}/${ws.length}</b></div>`; }).join("")}</details>` : ""}
 
     <h2 class="sect">${esc(t("settings"))}</h2>
     <div class="card stack">
@@ -428,6 +429,9 @@ export function renderProgress(el) {
     </div>`;
 
   $("#skmini").onclick = openStreakSheet;
+  // « Ανά θέμα » repliée par défaut ; dépliée, elle le reste jusqu'au rechargement de l'appli (03/12/2026)
+  const bt = $("#bytheme");
+  if (bt) bt.ontoggle = () => (themesOpen = bt.open);
   // langue maternelle (traductions) : l'interface suit, sauf si elle est en grec
   $("#sl").onchange = async (e) => {
     if (getLang() === "el") setTrLang(e.target.value); else setLang(e.target.value);
