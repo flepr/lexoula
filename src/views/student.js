@@ -211,14 +211,8 @@ export function renderWords(el) {
   const used = new Set(S.words.map((w) => w.th));
   const chips = [["all", t("all")], ["star", t("starred")], ["week", t("latest_list")], ["weak", t("weak")],
     ...THEME_IDS.filter((id) => used.has(id)).map((id) => [id, themeName(id)])];
+  // « Ajouter mes propres mots » en tête de l'onglet : en bas de la liste, personne ne le voyait (2.0.2)
   el.innerHTML = `
-    <div class="stack">
-      <input id="lexq" class="search" type="search" placeholder="${esc(t("search"))}" value="${esc(S.lex.q)}" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <div class="chips" role="group">${chips.map(([k, l]) => `<button class="chip" data-f="${esc(k)}" aria-pressed="${S.lex.filter === k}">${esc(l)}${counts[k] != null ? `<span class="c">${counts[k]}</span>` : ""}</button>`).join("")}</div>
-      <div class="toolbar"><span class="muted small" id="lexcount"></span>
-        <label class="toggle"><input type="checkbox" id="lexex" ${S.lex.examples ? "checked" : ""}> ${esc(t("show_examples"))}</label></div>
-    </div>
-    <div id="lexlist"></div>
     <details class="card addwords" id="addw"><summary>${esc(t("add_my_words"))}</summary>
       <form id="pf" class="stack" novalidate>
         <label for="pt">${esc(t("list_title"))}</label><input id="pt" maxlength="80" value="${esc(fmtDate(today(), { day: "numeric", month: "long" }))}">
@@ -226,7 +220,14 @@ export function renderWords(el) {
         <span class="muted small">${esc(t("words_help"))}</span>
         ${costBox()}
         <div class="toolbar"><span class="muted small" id="pn"></span><button class="btn small" type="submit">${esc(t("submit_list"))}</button></div>
-      </form></details>`;
+      </form></details>
+    <div class="stack">
+      <input id="lexq" class="search" type="search" placeholder="${esc(t("search"))}" value="${esc(S.lex.q)}" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="chips" role="group">${chips.map(([k, l]) => `<button class="chip" data-f="${esc(k)}" aria-pressed="${S.lex.filter === k}">${esc(l)}${counts[k] != null ? `<span class="c">${counts[k]}</span>` : ""}</button>`).join("")}</div>
+      <div class="toolbar"><span class="muted small" id="lexcount"></span>
+        <label class="toggle"><input type="checkbox" id="lexex" ${S.lex.examples ? "checked" : ""}> ${esc(t("show_examples"))}</label></div>
+    </div>
+    <div id="lexlist"></div>`;
   $("#lexq").addEventListener("input", (e) => { S.lex.q = e.target.value; drawList(); });
   el.querySelector(".chips").addEventListener("click", (e) => { const c = e.target.closest("[data-f]"); if (!c) return; S.lex.filter = c.dataset.f; renderWords(el); });
   $("#lexex").addEventListener("change", (e) => { S.lex.examples = e.target.checked; drawList(); });
