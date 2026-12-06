@@ -11,6 +11,7 @@ Avant : versions de test 0.x sur `flepr.github.io/lexoula/` (en ligne depuis le 
 
 | Version | Date | Contenu |
 |---|---|---|
+| 2.0.3 | 06/12/2026 | Relecture des textes de l'interface dans les 9 langues : accords, tournures, termes harmonisés (≈ 55 corrections) |
 | 2.0.2 | 06/12/2026 | Λέξεις : « Ajouter mes propres mots » remonté en tête de l'onglet (il était sous la liste) |
 | 2.0.1 | 03/12/2026 | Πρόοδος : la carte « Ανά θέμα » est repliée par défaut (chevron › / ⌄) |
 | **2.0.0** | 02/12/2026 | Notifications : rappel quotidien à l'heure choisie (17 h par défaut), adapté à la session du jour, espacé puis arrêté après 14 jours sans activité ; nouveaux mots du cours et nouveaux textes. Proposées après la première session complète, carte sur l'accueil, réglages dans Πρόοδος. Version majeure, choix de Fabien |

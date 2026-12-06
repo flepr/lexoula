@@ -26,7 +26,7 @@ const T = {
     daily: ["C'est l'heure de ton grec ☕ Ta session du jour t'attend, 5 minutes suffisent.", "Tes mots grecs t'attendent. Une petite session ?", "Quelques minutes de grec aujourd'hui ? Ta session est prête."],
     days: { one: "{n} jour", other: "{n} jours" },
     streak: ["{d} d'affilée 🔥 On continue aujourd'hui ?", "Ta série : {d} 🔥 La session du jour t'attend."],
-    left: { one: "Plus qu'{n} réponse pour finir ta session du jour.", other: "Plus que {n} réponses pour finir ta session du jour." },
+    left: { one: "Plus qu'une réponse pour finir ta session du jour.", other: "Plus que {n} réponses pour finir ta session du jour." },
     miss: ["Tes mots grecs s'ennuient un peu. Une petite session ?", "On reprend où tu en étais ? 5 minutes suffisent."],
     j5: "Ça fait quelques jours… Une petite session pour te remettre dans le bain ?",
     week: "Une semaine sans grec… 5 minutes pour reprendre le fil ?",
