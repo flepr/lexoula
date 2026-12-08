@@ -1,6 +1,6 @@
 // Premier lancement : langue maternelle, prénom, classe
 import { sb } from "../supabase.js";
-import { S, saveProfile } from "../store.js";
+import { S, saveProfile, useCode } from "../store.js";
 import { t, LANGS, LANG_LABELS, setLang, setTrLang, getLang, getTrLang, rememberLang } from "../i18n.js";
 import { langPillHtml, bindLangPill } from "../langpill.js";
 import { $, esc, toast, creditHtml, nameCase, nameFromEmailPart } from "../util.js";
@@ -19,7 +19,7 @@ export function renderOnboarding(root, { code, onDone }) {
 
   const peek = async () => {
     if (!st.code) return;
-    const { data } = await sb.rpc("peek_group", { p_code: st.code });
+    const { data } = await sb.rpc("peek_code", { p_code: st.code });
     st.preview = data?.[0] || null;
     draw();
   };
@@ -38,9 +38,9 @@ export function renderOnboarding(root, { code, onDone }) {
         <label for="nm">${esc(t("name_label"))}</label>
         <input id="nm" autocomplete="name" autocapitalize="words" maxlength="60" value="${esc(st.name)}">
         <span class="muted small">${esc(t("name_help"))}</span>
-        <label for="cc">${esc(t("join_title"))}</label>
+        <label for="cc">${esc(t(st.preview?.kind === "free" ? "access_code" : "join_title"))}</label>
         <input id="cc" class="code" autocapitalize="characters" maxlength="12" placeholder="${esc(t("class_code"))}" value="${esc(st.code)}">
-        <span class="muted small">${st.preview ? esc(t("invited_to", { name: st.preview.name })) : esc(t("join_help"))}</span>
+        <span class="muted small">${st.preview ? esc(st.preview.kind === "free" ? t("invited_free") : t("invited_to", { name: st.preview.name })) : esc(t("join_help"))}</span>
         ${st.err ? `<p class="err" role="alert">${esc(st.err)}</p>` : ""}
         <button class="btn" type="submit" ${st.busy ? "disabled" : ""}>${esc(t("continue"))}</button>
       </form>
@@ -67,9 +67,10 @@ export function renderOnboarding(root, { code, onDone }) {
       st.busy = true; st.err = ""; draw();
       try {
         if (st.code) {
-          const { data, error } = await sb.rpc("join_group", { p_code: st.code });
-          if (error) { st.err = /invalid_code/.test(error.message) ? t("code_wrong") : t("error_generic"); st.busy = false; return draw(); }
-          if (data?.[0]) toast(t("joined", { name: data[0].name }));
+          let r;
+          try { r = await useCode(st.code); }
+          catch (error) { st.err = /invalid_code/.test(error?.message || "") ? t("code_wrong") : t("error_generic"); st.busy = false; return draw(); }
+          toast(r.kind === "free" ? t("free_on") : t("joined", { name: r.name }));
         }
         await saveProfile({ native_lang: st.lang, display_name: st.name || S.profile?.display_name || null, onboarded: true,
           settings: { ...S.settings, uiLang: getLang() === "el" ? "el" : "native" } });

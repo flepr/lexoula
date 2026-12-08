@@ -222,10 +222,13 @@ async function fillTeacherSelect(g) {
 
 async function renderAdmin(box) {
   // pause générale des textes : réglage rarement utilisé, tout en bas de l'onglet (demande de Fabien, 13/11/2026)
-  box.innerHTML = `<div class="card stack"><span class="eyebrow">${esc(t("admin"))} · ${esc(t("users"))}</span><div id="ul" class="muted small">${esc(t("loading"))}</div></div>
+  box.innerHTML = `<div class="card stack" id="freebox"><span class="eyebrow">${esc(t("admin"))} · ${esc(t("free_title"))}</span>
+      <p class="small">${esc(t("free_admin_help"))}</p><div id="freec" class="muted small">${esc(t("loading"))}</div></div>
+    <div class="card stack"><span class="eyebrow">${esc(t("admin"))} · ${esc(t("users"))}</span><div id="ul" class="muted small">${esc(t("loading"))}</div></div>
     <div class="card stack"><span class="eyebrow">${esc(t("admin"))} · ${esc(t("texts_tab"))}</span>
       <label class="setting switch"><span>${esc(t("texts_auto_all"))}<small class="muted" id="tpah">${esc(t("loading"))}</small></span><input type="checkbox" id="tpa" disabled></label></div>`;
   wireTextsPause(box);
+  wireFreeCode(box);
   const { data, error } = await sb.rpc("admin_list_users");
   const ul = box.querySelector("#ul");
   if (error) { ul.textContent = t("error_generic"); return; }
@@ -236,7 +239,7 @@ async function renderAdmin(box) {
       <div class="uinfo">
         <div class="uname">${esc(u.display_name || "—")}${u.id === S.user.id ? ` <span class="muted small">(${esc(t("you"))})</span>` : ""}</div>
         <div class="mono small umail">${esc(u.email || "")}</div>
-        <div class="small muted"><span class="badge${u.role === "student" ? "" : " long"}">${esc(t("role_" + u.role))}</span> ${esc(u.groups || t("no_class_short"))}</div>
+        <div class="small muted"><span class="badge${u.role === "student" ? "" : " long"}">${esc(t("role_" + u.role))}</span>${u.free_access ? ` <span class="badge long">${esc(t("free_title"))}</span>` : ""} ${esc(u.groups || t("no_class_short"))}</div>
       </div>
       <button class="btn small ghost" data-edit="${esc(u.id)}">${esc(t("edit"))}</button>
     </div>`).join("");
@@ -244,6 +247,36 @@ async function renderAdmin(box) {
     const u = users.find((x) => x.id === b.dataset.edit);
     if (u) editUser(u, () => renderAdmin(box));
   }));
+}
+
+// administrateur : code d'accès libre (08/12/2026), à donner aux proches qui apprennent le grec sans cours.
+// Même présentation que l'invitation d'une classe : lien, QR, code, « Nouveau code ».
+async function wireFreeCode(box) {
+  const c = box.querySelector("#freec");
+  const draw = (code) => {
+    const url = inviteUrl(code);
+    c.className = "stack";
+    c.innerHTML = `<div class="invite-row"><code class="mono" id="furl">${esc(url)}</code><button class="btn small" id="fcopy">${esc(t("copy"))}</button></div>
+      <div class="invite-codes">
+        <div class="stack-s"><div class="qr" id="fqr" aria-label="QR"></div><span class="muted small">${esc(t("qr_help"))}</span></div>
+        <div class="class-code"><span class="eyebrow">${esc(t("access_code"))}</span><b class="mono">${esc(code)}</b></div>
+      </div>
+      <div><button class="btn ghost small" id="fregen">${esc(t("new_code"))}</button></div>`;
+    QRCode.toString(url, { type: "svg", margin: 1, color: { dark: "#1B231E", light: "#FFFFFF" } }).then((svg) => { const q = box.querySelector("#fqr"); if (q) q.innerHTML = svg; }).catch(() => {});
+    box.querySelector("#fcopy").onclick = async () => {
+      try { await navigator.clipboard.writeText(url); toast(t("copied")); }
+      catch { const r = document.createRange(); r.selectNodeContents(box.querySelector("#furl")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+    };
+    box.querySelector("#fregen").onclick = async () => {
+      if (!(await confirmBox(t("free_new_confirm"), t("new_code"), t("cancel")))) return;
+      const { data, error } = await sb.rpc("admin_new_free_code");
+      if (error) return toast(errMsg(error));
+      draw(data);
+    };
+  };
+  const { data, error } = await sb.rpc("admin_free_code");
+  if (error || !data) { c.textContent = t("error_generic"); return; }
+  draw(data);
 }
 
 // administrateur : pause des textes automatiques dans toutes les classes (case cochée = textes actifs)
@@ -312,10 +345,11 @@ function editUser(u, after) {
     <input id="un" maxlength="60" autocapitalize="words" value="${esc(u.display_name || "")}">
     ${adminEdit ? `<span class="eyebrow">${esc(t("role_label"))}</span>
     <div class="seg" id="urole">${ROLES.map((r) => `<button type="button" data-r="${r}" aria-pressed="${r === role}" ${self ? "disabled" : ""}>${esc(t("role_" + r))}</button>`).join("")}</div>
-    ${self ? `<p class="muted small">${esc(t("role_self"))}</p>` : ""}` : ""}
+    ${self ? `<p class="muted small">${esc(t("role_self"))}</p>` : ""}
+    <label class="setting switch"><span>${esc(t("free_title"))}<small class="muted">${esc(t("free_user_help"))}</small></span><input type="checkbox" id="ufree" ${u.free_access ? "checked" : ""}></label>` : ""}
     <span class="eyebrow">${esc(t("classes"))}</span>
     ${groups.length ? groups.map((g) => `<label class="setting switch"><span>${esc(g.name)}${g.level ? ` · ${esc(g.level)}` : ""}${g.archived ? " · 🗄" : ""}</span>
-      <input type="checkbox" value="${esc(g.id)}" ${mine.has(g.id) ? "checked" : ""}></label>`).join("") : `<p class="muted small">${esc(t("no_groups_yet"))}</p>`}
+      <input type="checkbox" data-cls value="${esc(g.id)}" ${mine.has(g.id) ? "checked" : ""}></label>`).join("") : `<p class="muted small">${esc(t("no_groups_yet"))}</p>`}
     <div class="btnrow"><button class="btn" type="submit">${esc(t("save"))}</button><button class="btn ghost" type="button" id="ucancel">${esc(t("cancel"))}</button></div>
     ${adminEdit && !self ? `<div class="udanger"><button class="btn ghost dangertext" type="button" id="udel">${esc(t("delete_user_title"))}</button></div>` : ""}
   </form></div>`;
@@ -339,13 +373,15 @@ function editUser(u, after) {
   $("#uf").onsubmit = async (e) => {
     e.preventDefault();
     const name = nameCase($("#un").value);
-    const ids = [...root.querySelectorAll('input[type="checkbox"]:checked')].map((c) => c.value);
-    const [r1, r2, r3] = await Promise.all([
+    const ids = [...root.querySelectorAll("input[data-cls]:checked")].map((c) => c.value);
+    const free = adminEdit ? root.querySelector("#ufree").checked : !!u.free_access;
+    const [r1, r2, r3, r4] = await Promise.all([
       name !== (u.display_name || "") ? sb.rpc("set_student_name", { p_user: u.id, p_name: name }) : { error: null },
       sb.rpc("set_student_groups", { p_user: u.id, p_groups: ids }),
       adminEdit && !self && role !== u.role ? sb.rpc("admin_set_role", { p_user: u.id, p_role: role }) : { error: null },
+      free !== !!u.free_access ? sb.rpc("admin_set_free_access", { p_user: u.id, p_on: free }) : { error: null },
     ]);
-    if (r1.error || r2.error || r3.error) return toast(errMsg(r1.error || r2.error || r3.error));
+    if (r1.error || r2.error || r3.error || r4.error) return toast(errMsg(r1.error || r2.error || r3.error || r4.error));
     close();
     toast(t("saved"));
     if (u.id === S.user.id) await Promise.all([loadGroups(), loadWords(), loadLists()]);

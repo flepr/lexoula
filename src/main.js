@@ -2,7 +2,7 @@
 // © 2026 Φοίβος Λεπέρ (Fabien Lepère). Tous droits réservés.
 import "./styles.css";
 import { sb } from "./supabase.js";
-import { S, loadAll, loadProfile, saveProfile, loadWords, loadTexts, loadLists, loadProgress, loadGroups, isStaff, streakCount, setWriteErrorHandler } from "./store.js";
+import { S, loadAll, loadProfile, saveProfile, loadWords, loadTexts, loadLists, loadProgress, loadGroups, isStaff, hasAccess, useCode, streakCount, setWriteErrorHandler } from "./store.js";
 import { t, setLang, getLang, initLang, rememberLang } from "./i18n.js";
 import { $, esc, toast } from "./util.js";
 import { onStarChange } from "./ui.js";
@@ -196,19 +196,20 @@ async function startApp() {
       return renderOnboarding(app, { code, onDone: () => { justOnboarded = true; startApp(); } });
     }
     if (code) {
-      const { data, error } = await sb.rpc("join_group", { p_code: code });
+      try {
+        const r = await useCode(code);
+        toast(r.kind === "free" ? t("free_on") : t("joined", { name: r.name }));
+      } catch (error) { toast(/invalid_code/.test(error?.message || "") ? t("code_wrong") : t("error_generic")); }
       try { localStorage.removeItem("lx_join"); } catch { /* */ }
-      if (error) toast(/invalid_code/.test(error.message) ? t("code_wrong") : t("error_generic"));
-      else if (data?.[0]) toast(t("joined", { name: data[0].name }));
     }
     await loadAll();
     loadAudioIndex(true); // fichiers audio prêts ; en attendant, voix de l'appareil
     rememberLang();
-    // appli réservée aux élèves d'une classe (et aux professeurs) : sinon, seulement l'écran du code
-    if (!isStaff() && !S.memberOf?.size) {
+    // appli réservée aux élèves d'une classe, aux comptes en accès libre et aux professeurs : sinon, l'écran du code
+    if (!hasAccess()) {
       const p = pendingText();
       const gate = () => renderGate(app, {
-        onJoined: (name) => { toast(t("joined", { name })); startApp(); },
+        onJoined: (r) => { toast(r.kind === "free" ? t("free_on") : t("joined", { name: r.name })); startApp(); },
         sharedUrl: p?.s ? `t/?s=${encodeURIComponent(p.s)}` : "",
         onLang: async (l) => { await pickLang(l); gate(); },
       });
@@ -238,7 +239,7 @@ async function showLogin() {
   const code = pendingJoin();
   let invite = null;
   if (code) {
-    const { data } = await sb.rpc("peek_group", { p_code: code });
+    const { data } = await sb.rpc("peek_code", { p_code: code });
     invite = data?.[0] || null;
   }
   const login = () => renderLogin(app, { invite, onLang: async (l) => { await pickLang(l); login(); } });

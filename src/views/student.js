@@ -1,6 +1,6 @@
 // Vues élève : aujourd'hui, vocabulaire, lecture, progrès et réglages
 import { sb } from "../supabase.js";
-import { S, level, isStar, dueInfo, markKnown, streakCount, bestStreak, latestAdded, latestWords, lastOnlyToday, customToday, lessonOn, isNewLesson, wordsOfLessons, scopeWords, saveProfile, loadWords, loadLists, loadGroups, isStaff, readableTexts } from "../store.js";
+import { S, level, isStar, dueInfo, markKnown, streakCount, bestStreak, latestAdded, latestWords, lastOnlyToday, customToday, lessonOn, isNewLesson, wordsOfLessons, scopeWords, saveProfile, loadWords, loadLists, loadGroups, loadProfile, isStaff, hasAccess, freeOnly, useCode, OWN_LEVELS, ownLevel, readableTexts } from "../store.js";
 import { t, pick, LANGS, LANG_LABELS, LOCALES, getLang, setLang, setTrLang, getTrLang, rememberLang } from "../i18n.js";
 import { THEME_IDS, themeName, themeGr } from "../themes.js";
 import { $, esc, today, addDays, stripAcc, toast, confirmBox, parseWordLines, creditHtml, nameCase } from "../util.js";
@@ -42,6 +42,7 @@ export function renderHome(el) {
   const starred = S.words.filter((w) => isStar(w.id));
   const txt = readableTexts().find((x) => x.status === "ready");
   const noGroup = !S.memberOf?.size && !isStaff();
+  const free = freeOnly(); // accès libre sans classe : l'élève ajoute lui-même ses mots (08/12/2026)
 
   el.innerHTML = `
     <div><span class="eyebrow">${esc(new Date().toLocaleDateString(LOCALES[getLang()], { weekday: "long", day: "numeric", month: "long" }))}</span>
@@ -81,7 +82,7 @@ export function renderHome(el) {
       <div class="btnrow"><button class="btn" id="starsess">${esc(t("review_these"))}</button><button class="btn ghost" id="starlist">${esc(t("see_list"))}</button></div>`
       : `<p class="muted small">${esc(t("star_empty"))}</p>`}
     </div>
-    ${txt ? textCard(txt, "open-last") : ""}` : (noGroup ? "" : `<div class="card"><p class="muted">${esc(t("no_words"))}</p></div>`)}`;
+    ${txt ? textCard(txt, "open-last") : ""}` : free ? freeStartCard() : (noGroup ? "" : `<div class="card"><p class="muted">${esc(t("no_words"))}</p></div>`)}`;
 
   $("#start")?.addEventListener("click", () => startSession());
   $("#skcard")?.addEventListener("click", openStreakSheet);
@@ -106,6 +107,8 @@ export function renderHome(el) {
   $("#starsess")?.addEventListener("click", () => startSession({ star: true }));
   $("#starlist")?.addEventListener("click", () => { S.lex.filter = "star"; nav("words"); });
   $("#open-last")?.addEventListener("click", () => { S.reading = txt.id; nav("read"); });
+  $("#addfirst")?.addEventListener("click", () => { S.lex.openAdd = true; nav("words"); });
+  bindOwnLevel(el);
   bindJoin(el);
   bindInstallCard(el);
   bindNotifCard(el);
@@ -177,6 +180,30 @@ function openLessonsSheet(el) {
   };
 }
 
+// Accès libre, sans classe ni mot (08/12/2026) : comment commencer, et le niveau des phrases d'exemple
+function freeStartCard() {
+  return `<div class="card stack">
+    <span class="eyebrow">${esc(t("free_title"))}</span>
+    <p>${esc(t("free_start"))}</p>
+    ${ownLevelRow()}
+    <button class="btn" id="addfirst">${esc(t("add_my_words"))}</button>
+  </div>`;
+}
+// niveau de l'élève en accès libre (settings.level) : sert à écrire les phrases d'exemple de ses mots
+function ownLevelRow() {
+  return `<div class="setting"><label for="olv">${esc(t("own_level"))}<br><span class="muted small">${esc(t("own_level_help"))}</span></label>
+    <select id="olv">${OWN_LEVELS.map((l) => `<option ${l === ownLevel() ? "selected" : ""}>${l}</option>`).join("")}</select></div>`;
+}
+function bindOwnLevel(el) {
+  const sel = el.querySelector("#olv");
+  if (!sel) return;
+  sel.onchange = async () => {
+    try { await saveProfile({ settings: { ...S.settings, level: sel.value } }); } catch (e) { console.warn(e); return toast(t("error_generic")); }
+    await loadWords(); // palier des phrases d'exemple ; les phrases manquantes sont écrites ensuite côté serveur
+    toast(t("saved"));
+  };
+}
+
 function bindJoin(el) {
   const f = el.querySelector("#jf");
   if (!f) return;
@@ -186,9 +213,11 @@ function bindJoin(el) {
     const err = el.querySelector("#jerr");
     const showErr = (m) => { err.textContent = m; err.hidden = false; };
     if (!code) { showErr(t("code_empty")); return f.querySelector("#jc").focus(); }
-    const { data, error } = await sb.rpc("join_group", { p_code: code });
-    if (error) return showErr(/invalid_code/.test(error.message) ? t("code_wrong") : t("error_generic"));
-    toast(t("joined", { name: data?.[0]?.name || "" }));
+    let r;
+    try { r = await useCode(code); }
+    catch (error) { return showErr(/invalid_code/.test(error?.message || "") ? t("code_wrong") : t("error_generic")); }
+    toast(r.kind === "free" ? t("free_on") : t("joined", { name: r.name }));
+    await loadProfile();
     await Promise.all([loadGroups(), loadWords(), loadLists()]);
     nav(S.view);
   };
@@ -211,9 +240,12 @@ export function renderWords(el) {
   const used = new Set(S.words.map((w) => w.th));
   const chips = [["all", t("all")], ["star", t("starred")], ["week", t("latest_list")], ["weak", t("weak")],
     ...THEME_IDS.filter((id) => used.has(id)).map((id) => [id, themeName(id)])];
-  // « Ajouter mes propres mots » en tête de l'onglet : en bas de la liste, personne ne le voyait (2.0.2)
+  // « Ajouter mes propres mots » en tête de l'onglet : en bas de la liste, personne ne le voyait (2.0.2).
+  // Ouvert d'emblée depuis la carte d'accueil de l'accès libre, ou tant qu'un compte en accès libre n'a aucun mot.
+  const openAdd = S.lex.openAdd || (freeOnly() && !S.words.length && !S.pending);
+  S.lex.openAdd = false;
   el.innerHTML = `
-    <details class="card addwords" id="addw"><summary>${esc(t("add_my_words"))}</summary>
+    <details class="card addwords" id="addw" ${openAdd ? "open" : ""}><summary>${esc(t("add_my_words"))}</summary>
       <form id="pf" class="stack" novalidate>
         <label for="pt">${esc(t("list_title"))}</label><input id="pt" maxlength="80" value="${esc(fmtDate(today(), { day: "numeric", month: "long" }))}">
         <label for="pw">${esc(t("words_input"))}</label><textarea id="pw" rows="7" lang="el" spellcheck="false"></textarea>
@@ -308,7 +340,7 @@ export function renderTexts(el) {
   const x = S.reading && S.texts.find((tx) => tx.id === S.reading);
   if (x) return renderReader(el, x);
   const ready = readableTexts().filter((tx) => tx.status === "ready");
-  if (!ready.length) { el.innerHTML = `<div class="card"><p class="muted">${esc(t("no_texts"))}</p></div>`; return; }
+  if (!ready.length) { el.innerHTML = `<div class="card"><p class="muted">${esc(t(freeOnly() ? "no_texts_free" : "no_texts"))}</p></div>`; return; }
   el.innerHTML = `<div><h2>${esc(t("texts_title"))}</h2><p class="muted">${esc(t("texts_help"))}</p></div>
     ${ready.map((tx) => textCard(tx)).join("")}`;
   el.onclick = (e) => { const b = e.target.closest("[data-t]"); if (b) { S.reading = b.dataset.t; renderTexts(el); window.scrollTo(0, 0); } };
@@ -407,19 +439,22 @@ export function renderProgress(el) {
         <div class="seg" id="segui"><button data-v="el" lang="el" aria-pressed="${getLang() === "el"}">${LANG_LABELS.el}</button><button data-v="native" lang="${getTrLang()}" aria-pressed="${getLang() !== "el"}">${esc(LANG_LABELS[getTrLang()])}</button></div></div>
       <div class="setting"><label for="sn">${esc(t("name_label"))}</label>
         <span class="inline"><input id="sn" maxlength="60" autocomplete="name" autocapitalize="words" value="${esc(S.profile?.display_name || "")}"><button class="btn small ghost" id="snsave">${esc(t("save"))}</button></span></div>
+      ${freeOnly() ? ownLevelRow() : ""}
       <div class="setting"><span>${esc(t("questions_per_session"))}</span><div class="seg" id="segsize">${[10, 15, 20].map((v) => `<button data-v="${v}" aria-pressed="${(S.settings.size || 15) === v}">${v}</button>`).join("")}</div></div>
       <div class="setting"><span>${esc(t("audio_auto"))}</span><div class="seg" id="segaudio"><button data-v="1" aria-pressed="${!!S.settings.audioAuto}">${esc(t("yes"))}</button><button data-v="0" aria-pressed="${!S.settings.audioAuto}">${esc(t("no"))}</button></div></div>
       ${TTS.ok ? "" : `<p class="muted small">${esc(t("tts_unavailable"))}</p>`}
       <div class="setting"><span>${esc(t("writing_ex"))}<br><button class="link small" type="button" id="kbhelp">${esc(t("kb_howto"))}</button></span><div class="seg" id="segtype"><button data-v="1" aria-pressed="${!S.settings.noTyping}">${esc(t("yes"))}</button><button data-v="0" aria-pressed="${!!S.settings.noTyping}">${esc(t("no"))}</button></div></div>
-      <label class="setting switch"><span><b>${esc(t("share_progress"))}</b><br><span class="muted small">${esc(t("share_help"))}</span></span>
-        <input type="checkbox" id="share" ${S.profile?.share_progress ? "checked" : ""}></label>
+      ${freeOnly() ? "" : `<label class="setting switch"><span><b>${esc(t("share_progress"))}</b><br><span class="muted small">${esc(t("share_help"))}</span></span>
+        <input type="checkbox" id="share" ${S.profile?.share_progress ? "checked" : ""}></label>`}
     </div>
     ${notifSettingsCard()}
     <div class="card stack"><span class="eyebrow">${esc(t("my_classes"))}</span>
       ${myGroups.map((g) => `<div class="setting"><span>${esc(g.name)}${g.level ? ` · ${esc(g.level)}` : ""}</span><button class="btn small ghost" data-leave="${esc(g.id)}">${esc(t("leave"))}</button></div>`).join("") || `<p class="muted small">${esc(t("no_class"))}</p>`}
+      ${S.profile?.free_access && !isStaff() ? `<p class="muted small">${esc(t("free_note"))}</p>` : ""}
       <form id="jf" class="inline" novalidate><label class="sr" for="jc">${esc(t("class_code"))}</label>
         <input id="jc" class="code" autocapitalize="characters" maxlength="12" placeholder="${esc(t("class_code"))}">
         <button class="btn small" type="submit">${esc(t("join"))}</button></form>
+      <p class="err small" id="jerr" role="alert" hidden></p>
     </div>
     ${installSettingsCard()}
     <div class="card stack"><span class="eyebrow">${esc(t("about"))}</span><p class="small">${esc(t("about_text"))}</p>
@@ -457,14 +492,15 @@ export function renderProgress(el) {
   $("#segtype").onclick = async (e) => { const b = e.target.closest("[data-v]"); if (!b) return; await saveProfile({ settings: { ...S.settings, noTyping: b.dataset.v === "0" } }); renderProgress(el); };
   $("#kbhelp").onclick = () => showKbHelp();
   bindInstallSettings(el);
+  bindOwnLevel(el);
   bindNotifSettings(el, () => renderProgress(el));
-  $("#share").onchange = async (e) => { await saveProfile({ share_progress: e.target.checked }); toast(t("saved")); };
+  if ($("#share")) $("#share").onchange = async (e) => { await saveProfile({ share_progress: e.target.checked }); toast(t("saved")); };
   el.querySelectorAll("[data-leave]").forEach((b) => b.onclick = async () => {
     if (!(await confirmBox(t("leave_confirm"), t("leave"), t("cancel")))) return;
     const { error } = await sb.from("group_members").delete().eq("group_id", b.dataset.leave).eq("user_id", S.user.id);
     if (error) return toast(t("error_generic"));
     await Promise.all([loadGroups(), loadWords(), loadLists()]);
-    if (!S.memberOf?.size && !isStaff()) return location.reload(); // plus aucune classe : écran du code
+    if (!hasAccess()) return location.reload(); // plus aucune classe ni accès libre : écran du code
     renderProgress(el);
   });
   bindJoin(el);

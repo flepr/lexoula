@@ -27,6 +27,21 @@ export const S = {
 export const INTERVALS = [0, 1, 3, 7, 14, 30, 60];
 export const isStaff = () => ["teacher", "admin"].includes(S.profile?.role);
 export const isAdmin = () => S.profile?.role === "admin";
+// accès à l'appli : professeur, admin, élève d'une classe, ou accès libre (08/12/2026) ; sinon, écran du code
+export const hasAccess = () => isStaff() || !!S.memberOf?.size || !!S.profile?.free_access;
+// accès libre sans classe : l'élève ne révise que ses propres mots, à son niveau (settings.level)
+export const freeOnly = () => !isStaff() && !S.memberOf?.size && !!S.profile?.free_access;
+export const OWN_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
+export const ownLevel = () => (OWN_LEVELS.includes(S.settings?.level) ? S.settings.level : "B1");
+
+// Code saisi par l'élève (écran du code, onboarding, réglages, lien ?join=) : code de classe ou code d'accès libre.
+// Renvoie { kind: "class", name } ou { kind: "free" } ; lève une erreur « invalid_code » si le code n'existe pas.
+export async function useCode(code) {
+  const { data, error } = await sb.rpc("use_code", { p_code: code });
+  if (error) throw error;
+  const r = data?.[0] || {};
+  return { kind: r.kind || "class", name: r.name || "" };
+}
 
 // ───────────────────────────────── chargement
 export async function loadProfile() {
@@ -39,13 +54,13 @@ export async function loadProfile() {
 
 // Phrase d'exemple : chaque mot peut en avoir deux, une pour les débutants (classes A1, A2) et une pour les
 // avancés (B1 à C2). Un élève qui est dans au moins une classe avancée voit les phrases avancées, sinon les
-// phrases débutantes ; sans classe (professeur, admin) : avancées. Même règle que private.user_tier() en base.
+// phrases débutantes ; sans classe : palier du niveau choisi (accès libre, settings.level), avancées par défaut. Même règle que private.user_tier() en base.
 // Le mot garde sa phrase d'origine (palier data.exTier, « adv » si absent) ; l'autre est dans data.alt.
 // Si la phrase du palier voulu n'existe pas (encore), on montre l'autre.
 const tierOfLevel = (level) => (level === "A1" || level === "A2" ? "beg" : "adv");
 export function exampleTier() {
   const mine = S.groups.filter((g) => S.memberOf?.has(g.id));
-  if (!mine.length) return "adv";
+  if (!mine.length) return tierOfLevel(ownLevel()); // sans classe : niveau choisi en accès libre, sinon B1 (avancé)
   return mine.some((g) => tierOfLevel(g.level) === "adv") ? "adv" : "beg";
 }
 function withTier(raw, tier) {

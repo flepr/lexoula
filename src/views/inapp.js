@@ -27,7 +27,7 @@ export function renderInApp(root, { url, invite, onStay, onLang }) {
   root.innerHTML = `<div class="inapp-arrow" aria-hidden="true">${ARROW}</div>
     <div class="login inapp">
       <h1 class="logo" lang="el">Λεξούλα</h1>
-      ${invite ? `<div class="card stack invite"><span class="invite-title">${esc(t("invited_to", { name: invite.name }))}</span>${invite.teacher ? `<span class="muted small">${esc(t("teacher"))}${getLang() === "fr" ? "\u00a0: " : ": "}${esc(invite.teacher)}${invite.level ? " · " + esc(invite.level) : ""}</span>` : ""}</div>` : ""}
+      ${invite?.kind === "free" ? `<div class="card stack invite"><span class="invite-title">${esc(t("invited_free"))}</span><span class="muted small">${esc(t("free_help"))}</span></div>` : invite ? `<div class="card stack invite"><span class="invite-title">${esc(t("invited_to", { name: invite.name }))}</span>${invite.teacher ? `<span class="muted small">${esc(t("teacher"))}${getLang() === "fr" ? "\u00a0: " : ": "}${esc(invite.teacher)}${invite.level ? " · " + esc(invite.level) : ""}</span>` : ""}</div>` : ""}
       <div class="stack">
         <h2>${tx(and ? "inapp_title_and" : "inapp_title_ios")}</h2>
         <p class="muted">${app ? tx("inapp_why", { app }) : tx("inapp_why_other")}</p>
@@ -37,7 +37,7 @@ export function renderInApp(root, { url, invite, onStay, onLang }) {
         <li>${tx("inapp_step1").replace("{dots}", dots)}</li>
         <li>${tx(and ? "inapp_step2_and" : "inapp_step2_ios")}</li>
       </ol></div>
-      ${invite ? `<p class="muted small">${tx("inapp_keeps", { name: invite.name })}</p>` : ""}
+      ${invite && invite.kind !== "free" ? `<p class="muted small">${tx("inapp_keeps", { name: invite.name })}</p>` : ""}
       <div class="inapp-foot">
         <button class="btn sso" type="button" id="iacopy">${COPY}${esc(t("inst_copy_link"))}</button>
         <span class="muted small">${tx("inapp_paste", { browser })}</span>
