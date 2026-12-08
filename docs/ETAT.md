@@ -15,7 +15,7 @@ Objectif : mise en service pour le groupe Ομαδικό Β2 début novembre 202
 | Brique | État |
 |---|---|
 | Appli web (GitHub Pages) | En ligne sur `app.lexoula.gr` (HTTPS), ancienne adresse redirigée ; DNS Gandi en place (`app`, `@`, `www`, mail intact) ; déploiement automatique OK |
-| Base Supabase + règles de sécurité | Déployée (dernière migration : `20261202000000_notifications.sql`) |
+| Base Supabase + règles de sécurité | Déployée (dernière migration : `20261208000000_free_access.sql`, déployée le 08/12) |
 | Worker IA (`claude-sonnet-5-5`) | Appelé chaque minute par pg_cron ; 430 mots prêts dans le dictionnaire partagé (toutes classes), 19 textes (copies de la classe de démo comprises), au 10/11. Depuis le 26/10 : lots (API batch, −50 %) par défaut, traitement rapide au choix du staff, coûts enregistrés (`ai_usage`). Chaque texte est relu (job `proofread` : conjugaisons, accords) avant traduction. Phrases d'exemple à deux paliers (débutant A1-A2, avancé B1-C2 ; job `example` pour l'autre palier). Chaque phrase à trous est relue avec ses leurres (job `cloze`) |
 | Connexion Microsoft | Fonctionne (comptes personnels et professionnels) |
 | Connexion Google | Fonctionne ; l'écran Google affiche encore le domaine Supabase (marque non vérifiée) |
