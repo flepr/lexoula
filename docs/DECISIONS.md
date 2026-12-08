@@ -42,6 +42,14 @@ remplacée reste visible, barrée ou suivie de « remplacée le … ».
 - 25/10/2026 — Appli réservée aux élèves invités : un compte sans classe (ni professeur ni admin) ne voit que
   l'écran du code de classe et ne peut plus ajouter de mots personnels (donc aucun appel à l'IA).
   Les élèves d'une classe gardent la possibilité d'ajouter leurs propres mots.
+- 08/12/2026 — **Accès libre** (assouplit la décision du 25/10) : des proches de Fabien qui apprennent le grec sans
+  suivre de cours peuvent utiliser Λεξούλα sans classe ; ils y saisissent eux-mêmes les mots à réviser. Accès toujours
+  sur invitation, pour garder la main sur les coûts d'IA : un seul « code d'accès libre » (lien `?join=CODE`, QR),
+  visible et renouvelable par l'admin seul (onglet Τάξεις), et une case « Accès libre » dans la fiche d'un compte.
+  Renouveler le code n'enlève pas l'accès aux comptes déjà ouverts. Même garde-fou que les autres élèves :
+  300 nouveaux mots par semaine. L'élève choisit son niveau de grec (A1 à C2, B1 par défaut), qui fixe le palier et
+  le niveau des phrases d'exemple de ses mots tant qu'il n'est dans aucune classe. Pas de textes en accès libre (ils
+  sont écrits pour une classe) ; un code de classe peut toujours être ajouté ensuite. Version 2.1.0 (accord de Fabien).
 - 26/10/2026 — Vitrine aussi en grec (9 langues : celles de l'appli + grec). La démo de la version grecque
   montre l'appli en anglais, puisque l'appli n'a pas d'interface grecque. Mention « développée avec Claude »
   conservée dans les coulisses. Pas de papier réglé en fond (les lignes ne tombaient pas sous le texte).
