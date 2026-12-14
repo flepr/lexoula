@@ -11,6 +11,7 @@ Avant : versions de test 0.x sur `flepr.github.io/lexoula/` (en ligne depuis le 
 
 | Version | Date | Contenu |
 |---|---|---|
+| 2.1.2 | 14/12/2026 | Import de mots dans une classe : case « Écrire des textes avec ces mots » (cochée par défaut) ; texte court dès que les mots sont prêts puis texte long le dimanche suivant, centrés sur ces mots ; décochée, aucun texte. Correctif, choix de Fabien |
 | 2.1.1 | 14/12/2026 | Textes automatiques : le texte court du jeudi et le texte long du dimanche ne sont plus écrits sans nouvelle leçon depuis le dernier texte du même type (un court et un long par leçon) ; libellés mis à jour |
 | 2.1.0 | 08/12/2026 | Accès libre : des proches inscrits avec un code (ou un lien) d'accès libre révisent leurs propres mots sans rejoindre de classe ; niveau de grec choisi par l'élève ; carte d'administration (lien, QR, code, « Nouveau code ») et case « Accès libre » dans la fiche d'un compte |
 | 2.0.3 | 06/12/2026 | Relecture des textes de l'interface dans les 9 langues : accords, tournures, termes harmonisés (≈ 55 corrections) |

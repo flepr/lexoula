@@ -316,7 +316,7 @@ function cleanEntry(e: Record<string, unknown>, tier: string) {
 }
 
 async function groupOfList(db: SupabaseClient, listId: string) {
-  const { data } = await db.from("lists").select("id, group_id, owner_id").eq("id", listId).maybeSingle();
+  const { data } = await db.from("lists").select("id, group_id, owner_id, texts").eq("id", listId).maybeSingle();
   return data;
 }
 
@@ -437,6 +437,7 @@ async function mergeIntoExisting(db: SupabaseClient, dupId: string, gr: string):
 async function afterListProgress(db: SupabaseClient, listId: string, mode = "batch") {
   const list = await groupOfList(db, listId);
   if (!list?.group_id) return;
+  if (list.texts === false) return; // option « Écrire des textes avec ces mots » décochée à l'import
   const { data: items } = await db.from("list_items").select("lexemes(status)").eq("list_id", listId);
   const pending = (items ?? []).some((i: Record<string, any>) => i.lexemes?.status === "pending");
   if (pending) return;
@@ -732,16 +733,23 @@ async function prepareText(db: SupabaseClient, job: Job): Promise<Prepared | nul
   const { data: group } = await db.from("groups").select("id, name, level").eq("id", groupId).maybeSingle();
   if (!group) return null;
   const level = group.level ?? "B1";
-  const { data: lists } = await db.from("lists").select("id, lesson_date").eq("group_id", groupId).order("lesson_date", { ascending: false });
+  const { data: lists } = await db.from("lists").select("id, lesson_date, created_at, texts").eq("group_id", groupId).order("lesson_date", { ascending: false });
   if (!lists?.length) return null;
   const { data: items } = await db.from("list_items").select("list_id, lexeme_id, lexemes(id, status, data)").in("list_id", lists.map((l) => l.id));
-  const latest = lists[0].id;
+  // mots « récents » : ceux des listes (option textes cochée) arrivées depuis le dernier texte du même type,
+  // donc la leçon de la semaine pour le texte court comme pour le long du dimanche ; à défaut, la dernière leçon
+  const { data: lastOfKind } = await db.from("texts").select("created_at").eq("group_id", groupId).eq("kind", kind)
+    .order("created_at", { ascending: false }).limit(1);
+  const since = lastOfKind?.[0]?.created_at ? Date.parse(lastOfKind[0].created_at) : -Infinity;
+  const recentLists = new Set(lists.filter((l) => l.texts !== false && Date.parse(l.created_at) > since).map((l) => l.id));
+  if (job.payload.list_id) recentLists.add(String(job.payload.list_id));
+  if (!recentLists.size) recentLists.add(lists[0].id);
   const words = new Map<string, { id: string; gr: string; tr: string; recent: boolean }>();
   for (const it of (items ?? []) as Record<string, any>[]) {
     const lx = it.lexemes;
     if (!lx || lx.status !== "ready" || !lx.data?.gr) continue;
     const prev = words.get(lx.id);
-    words.set(lx.id, { id: lx.id, gr: lx.data.gr, tr: lx.data.tr?.en ?? "", recent: (prev?.recent ?? false) || it.list_id === latest });
+    words.set(lx.id, { id: lx.id, gr: lx.data.gr, tr: lx.data.tr?.en ?? "", recent: (prev?.recent ?? false) || recentLists.has(it.list_id) });
   }
   if (words.size < 5) return null;
 

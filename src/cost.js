@@ -20,15 +20,18 @@ export function costBox() {
   </div>`;
 }
 
-// relie le bloc au champ ; renvoie une fonction qui dit si le traitement rapide est demandé
-export function wireCost(textarea, groupId) {
+// relie le bloc au champ ; renvoie une fonction qui dit si le traitement rapide est demandé.
+// opts.texts() : des textes seront-ils écrits avec ces mots ? (sinon leur coût n'est pas compté) ;
+// opts.textsInput : case à suivre pour mettre l'estimation à jour.
+export function wireCost(textarea, groupId, opts = {}) {
   if (!isStaff() || !$("#cost")) return () => false;
   const box = $("#cost"), txt = $("#costtxt"), fast = $("#fast"), fastTxt = $("#fasttxt"), fastRow = $("#fastrow");
   let est = null, timer = 0, seq = 0;
 
   const draw = () => {
     if (!est) { box.hidden = true; return; }
-    const full = est.new_words * est.word_usd + est.text_usd; // tarif direct, en $
+    const textUsd = opts.texts && !opts.texts() ? 0 : est.text_usd;
+    const full = est.new_words * est.word_usd + textUsd; // tarif direct, en $
     if (full <= 0) {
       txt.textContent = t("cost_none");
       fastRow.hidden = true; fast.checked = false;
@@ -37,7 +40,7 @@ export function wireCost(textarea, groupId) {
     }
     const rate = Number(est.usd_eur) || 0.86;
     const batchEur = (full / 2) * rate, fastEur = full * rate;
-    const detail = [t("cost_words", { n: est.new_words }), est.text_usd > 0 ? t("cost_text") : ""].filter(Boolean).join(" + ");
+    const detail = [t("cost_words", { n: est.new_words }), textUsd > 0 ? t("cost_text") : ""].filter(Boolean).join(" + ");
     txt.textContent = t(fast.checked ? "cost_est_fast" : "cost_est", { eur: eur(fast.checked ? fastEur : batchEur), detail });
     fastTxt.textContent = t("cost_fast", { eur: eur(fastEur - batchEur) });
     fastRow.hidden = false;
@@ -56,6 +59,7 @@ export function wireCost(textarea, groupId) {
 
   textarea.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(refresh, 600); });
   fast.addEventListener("change", draw);
+  opts.textsInput?.addEventListener("change", draw);
   if (textarea.value.trim()) refresh();
   return () => fast.checked;
 }
