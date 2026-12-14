@@ -227,7 +227,8 @@ remplacée reste visible, barrée ou suivie de « remplacée le … ».
   boutons « Nouveau texte court / long » restent utilisables.
 - 14/12/2026 — Textes automatiques **seulement s'il y a de nouveaux mots** : le texte court du jeudi et le texte long du
   dimanche ne sont écrits que si la classe a reçu une nouvelle liste depuis le dernier texte **du même type** (court ou
-  long, quelle que soit son origine). En pratique : après chaque leçon, un texte court (dès que les mots sont prêts) puis
+  long, quelle que soit son origine). Une nouvelle liste = une leçon saisie dans l'appli ou un import manuel de mots
+  (par exemple par Claude via le connecteur) : les deux passent par `submit_list()`, qui crée toujours une liste. En pratique : après chaque leçon, un texte court (dès que les mots sont prêts) puis
   un texte long le dimanche, et plus rien jusqu'à la leçon suivante (avant : un texte chaque jeudi et chaque dimanche,
   même sans nouvelle leçon, comme pour la classe Γ1 après le 03/12). Les textes demandés à la main restent possibles.
 - 11/11/2026 — **Numéro de version** affiché dans Réglages › À propos, même logique que MuscleMap : majeure (x.0),
