@@ -433,18 +433,29 @@ async function mergeIntoExisting(db: SupabaseClient, dupId: string, gr: string):
   return true;
 }
 
-// quand tous les mots d'une liste de groupe sont prêts : proposer un texte court (même mode que la liste)
+// destinataire d'un texte : une classe (group_id) ou un élève pour ses mots personnels (owner_id)
+type TextScope = { group_id: string } | { owner_id: string };
+function scopeOf(payload: Record<string, unknown>): TextScope {
+  return payload.owner_id ? { owner_id: String(payload.owner_id) } : { group_id: String(payload.group_id) };
+}
+
+// quand tous les mots d'une liste sont prêts : proposer un texte court (même mode que la liste).
+// Liste de classe : toujours. Liste personnelle : si l'élève a laissé cochée « Écrire des textes avec ces mots »
+// (au plus un texte court par jour, contrôlé par le déclencheur jobs_skip_paused_texts).
 async function afterListProgress(db: SupabaseClient, listId: string, mode = "batch") {
   const list = await groupOfList(db, listId);
-  if (!list?.group_id) return;
-  if (list.texts === false) return; // option « Écrire des textes avec ces mots » décochée à l'import
+  if (!list) return;
+  if (list.texts === false) return;
+  const scope: TextScope | null = list.group_id ? { group_id: list.group_id } : list.owner_id ? { owner_id: list.owner_id } : null;
+  if (!scope) return;
   const { data: items } = await db.from("list_items").select("lexemes(status)").eq("list_id", listId);
   const pending = (items ?? []).some((i: Record<string, any>) => i.lexemes?.status === "pending");
   if (pending) return;
+  const [key, val] = Object.entries(scope)[0];
   const { data: busy } = await db.from("jobs").select("id").in("type", ["text", "proofread", "translate"]).in("status", ["pending", "running", "batched"])
-    .eq("payload->>group_id", list.group_id).limit(1);
+    .eq(`payload->>${key}`, val).limit(1);
   if (busy?.length) return;
-  await db.from("jobs").insert({ type: "text", mode, payload: { group_id: list.group_id, kind: "short", reason: "new_list", list_id: listId } });
+  await db.from("jobs").insert({ type: "text", mode, payload: { ...scope, kind: "short", reason: "new_list", list_id: listId } });
 }
 
 // ───────────────────────────────────────────── phrase de l'autre palier (tâche « example »)
@@ -722,28 +733,62 @@ function shuffle<T>(a: T[]) {
 }
 
 async function prepareText(db: SupabaseClient, job: Job): Promise<Prepared | null> {
-  const groupId = String(job.payload.group_id);
   const kind = job.payload.kind === "long" ? "long" : "short";
-  // texte automatique d'une classe mise en pause (par la classe ou par l'admin) après sa mise en file : abandonné
   const reason = String(job.payload.reason ?? "");
-  if (reason === "schedule" || reason === "new_list") {
-    const { data: on } = await db.rpc("auto_texts_on", { p_group: groupId });
-    if (on === false) return null;
+  const ownerId = job.payload.owner_id ? String(job.payload.owner_id) : null;
+  const groupId = ownerId ? null : String(job.payload.group_id);
+  let level: string, header: string, minWords: number;
+  let lists: { id: string; lesson_date: string; created_at: string; texts: boolean; owner_id: string | null }[];
+  let ownLists: typeof lists; // listes dont les mots peuvent être « récents »
+  let progressOf: string[];   // élèves dont les mots difficiles orientent le texte
+
+  if (ownerId) {
+    // texte personnel : mots ajoutés par l'élève (listes personnelles), complétés par ceux de ses classes
+    if (reason === "schedule" || reason === "new_list") {
+      const { data: paused } = await db.rpc("texts_paused");
+      if (paused === true) return null;
+    }
+    const { data: lvl } = await db.rpc("user_level_of", { p_user: ownerId });
+    level = String(lvl ?? "B1");
+    const { data: mem } = await db.from("group_members").select("group_id").eq("user_id", ownerId);
+    const gids = (mem ?? []).map((m: Record<string, any>) => m.group_id);
+    const sel = "id, lesson_date, created_at, texts, owner_id";
+    const own = (await db.from("lists").select(sel).eq("owner_id", ownerId).order("created_at", { ascending: false })).data ?? [];
+    const cls = gids.length ? (await db.from("lists").select(sel).in("group_id", gids)).data ?? [] : [];
+    lists = [...own, ...cls] as typeof lists;
+    ownLists = own as typeof lists;
+    progressOf = [ownerId];
+    header = `Personal reading text for ONE adult learner, built on words they added themselves — CEFR level ${level}.`;
+    minWords = 1;
+  } else {
+    // texte automatique d'une classe mise en pause (par la classe ou par l'admin) après sa mise en file : abandonné
+    if (reason === "schedule" || reason === "new_list") {
+      const { data: on } = await db.rpc("auto_texts_on", { p_group: groupId });
+      if (on === false) return null;
+    }
+    const { data: group } = await db.from("groups").select("id, name, level").eq("id", groupId).maybeSingle();
+    if (!group) return null;
+    level = group.level ?? "B1";
+    lists = ((await db.from("lists").select("id, lesson_date, created_at, texts, owner_id").eq("group_id", groupId)
+      .order("lesson_date", { ascending: false })).data ?? []) as typeof lists;
+    ownLists = lists;
+    // mots difficiles du groupe (élèves qui partagent leur progression)
+    progressOf = ((await db.from("group_members").select("user_id, profiles(share_progress)").eq("group_id", groupId)).data ?? [])
+      .filter((m: Record<string, any>) => m.profiles?.share_progress).map((m: Record<string, any>) => m.user_id);
+    header = `Class: ${group.name} — CEFR level ${level}.`;
+    minWords = 5;
   }
-  const { data: group } = await db.from("groups").select("id, name, level").eq("id", groupId).maybeSingle();
-  if (!group) return null;
-  const level = group.level ?? "B1";
-  const { data: lists } = await db.from("lists").select("id, lesson_date, created_at, texts").eq("group_id", groupId).order("lesson_date", { ascending: false });
-  if (!lists?.length) return null;
+  if (!lists.length || !ownLists.length) return null;
+  const textsOf = () => ownerId ? db.from("texts").select("created_at, title").eq("owner_id", ownerId)
+    : db.from("texts").select("created_at, title").eq("group_id", groupId!);
   const { data: items } = await db.from("list_items").select("list_id, lexeme_id, lexemes(id, status, data)").in("list_id", lists.map((l) => l.id));
-  // mots « récents » : ceux des listes (option textes cochée) arrivées depuis le dernier texte du même type,
-  // donc la leçon de la semaine pour le texte court comme pour le long du dimanche ; à défaut, la dernière leçon
-  const { data: lastOfKind } = await db.from("texts").select("created_at").eq("group_id", groupId).eq("kind", kind)
-    .order("created_at", { ascending: false }).limit(1);
+  // mots « récents » : ceux des listes arrivées depuis le dernier texte du même type (leçon de la semaine, ou mots
+  // ajoutés par l'élève), pour le texte court comme pour le long du dimanche ; à défaut, la dernière liste
+  const { data: lastOfKind } = await textsOf().eq("kind", kind).order("created_at", { ascending: false }).limit(1);
   const since = lastOfKind?.[0]?.created_at ? Date.parse(lastOfKind[0].created_at) : -Infinity;
-  const recentLists = new Set(lists.filter((l) => l.texts !== false && Date.parse(l.created_at) > since).map((l) => l.id));
+  const recentLists = new Set(ownLists.filter((l) => l.texts !== false && Date.parse(l.created_at) > since).map((l) => l.id));
   if (job.payload.list_id) recentLists.add(String(job.payload.list_id));
-  if (!recentLists.size) recentLists.add(lists[0].id);
+  if (!recentLists.size) recentLists.add(ownLists[0].id);
   const words = new Map<string, { id: string; gr: string; tr: string; recent: boolean }>();
   for (const it of (items ?? []) as Record<string, any>[]) {
     const lx = it.lexemes;
@@ -751,14 +796,12 @@ async function prepareText(db: SupabaseClient, job: Job): Promise<Prepared | nul
     const prev = words.get(lx.id);
     words.set(lx.id, { id: lx.id, gr: lx.data.gr, tr: lx.data.tr?.en ?? "", recent: (prev?.recent ?? false) || recentLists.has(it.list_id) });
   }
-  if (words.size < 5) return null;
+  if (words.size < minWords) return null;
+  if (ownerId && ![...words.values()].some((w) => w.recent)) return null; // aucun mot personnel prêt
 
-  // mots difficiles du groupe (élèves qui partagent leur progression)
-  const memberIds = ((await db.from("group_members").select("user_id, profiles(share_progress)").eq("group_id", groupId)).data ?? [])
-    .filter((m: Record<string, any>) => m.profiles?.share_progress).map((m: Record<string, any>) => m.user_id);
   const hard = new Map<string, number>();
-  if (memberIds.length) {
-    const { data: prog } = await db.from("progress").select("lexeme_id, star, ko").in("user_id", memberIds).or("star.eq.true,ko.gt.0").limit(2000);
+  if (progressOf.length) {
+    const { data: prog } = await db.from("progress").select("lexeme_id, star, ko").in("user_id", progressOf).or("star.eq.true,ko.gt.0").limit(2000);
     for (const p of prog ?? []) hard.set(p.lexeme_id, (hard.get(p.lexeme_id) ?? 0) + (p.star ? 3 : 0) + (p.ko ?? 0));
   }
 
@@ -771,9 +814,9 @@ async function prepareText(db: SupabaseClient, job: Job): Promise<Prepared | nul
   const picked = [...recent.slice(0, Math.ceil(target * 0.5)), ...hardOnes.slice(0, Math.ceil(target * 0.3)), ...others];
   const chosen = [...new Map(picked.map((w) => [w.id, w])).values()].slice(0, Math.min(target + 10, all.length));
 
-  const { data: prev } = await db.from("texts").select("title").eq("group_id", groupId).order("created_at", { ascending: false }).limit(12);
+  const { data: prev } = await textsOf().order("created_at", { ascending: false }).limit(12);
   const length = kind === "long" ? lv.length[1] : lv.length[0];
-  const user = `Class: ${group.name} — CEFR level ${level}.
+  const user = `${header}
 Level guide for ${level}: ${lv.guide}
 Write a ${kind === "long" ? `LONG text for this level that requires some concentration (${lv.long})` : "SHORT text that reads quickly"} of ${length}, using at least ${Math.min(Math.round(target * 0.8), chosen.length)} of the target words (more only if it stays natural for the level).
 
@@ -790,7 +833,7 @@ ${chosen.map((w, i) => `${i + 1}. ${w.gr} — ${w.tr}`).join("\n")}`;
 
 async function finishText(db: SupabaseClient, job: Job, ctx: Record<string, unknown> | null, out: Record<string, unknown> | null) {
   if (!out || !ctx) return;
-  const groupId = String(job.payload.group_id);
+  const scope = scopeOf(job.payload);
   const kind = ctx.kind === "long" ? "long" : "short";
   const chosen = (ctx.chosen as string[]) ?? [];
   const used = new Set<string>();
@@ -806,17 +849,17 @@ async function finishText(db: SupabaseClient, job: Job, ctx: Record<string, unkn
   if (!paragraphs.length) throw new Error("texte vide");
 
   const { data: text, error } = await db.from("texts").insert({
-    group_id: groupId, kind, title: nfc(out.title) || "Κείμενο", paragraphs, word_ids: [...used], status: "translating",
+    ...scope, kind, title: nfc(out.title) || "Κείμενο", paragraphs, word_ids: [...used], status: "translating",
   }).select("id").single();
   if (error) throw error;
   // relecture (grammaire, conjugaisons et accords des mots du vivier), puis traduction
-  await db.from("jobs").insert({ type: "proofread", mode: job.mode, payload: { text_id: text.id, group_id: groupId } });
+  await db.from("jobs").insert({ type: "proofread", mode: job.mode, payload: { text_id: text.id, ...scope } });
 }
 
-async function queueTranslate(db: SupabaseClient, textId: string, groupId: string, mode: string) {
+async function queueTranslate(db: SupabaseClient, textId: string, scope: TextScope, mode: string) {
   await db.from("jobs").insert([
-    { type: "translate", mode, payload: { text_id: textId, group_id: groupId, langs: ["en", "fr", "de", "es"] } },
-    { type: "translate", mode, payload: { text_id: textId, group_id: groupId, langs: ["it", "ru", "pl", "tr"] } },
+    { type: "translate", mode, payload: { text_id: textId, ...scope, langs: ["en", "fr", "de", "es"] } },
+    { type: "translate", mode, payload: { text_id: textId, ...scope, langs: ["it", "ru", "pl", "tr"] } },
   ]);
 }
 
@@ -886,7 +929,7 @@ ${plain.map((p, i) => `Paragraph ${i + 1}:\n${p}`).join("\n\n")}`;
 
 async function finishProofread(db: SupabaseClient, job: Job, ctx: Record<string, unknown> | null, out: Record<string, unknown> | null) {
   const textId = String(job.payload.text_id);
-  const groupId = String(job.payload.group_id);
+  const scope = scopeOf(job.payload);
   const existing = !!job.payload.existing; // texte déjà traduit : on corrige le grec sans retraduire
   const { data: text } = await db.from("texts").select("id, title, paragraphs").eq("id", textId).maybeSingle();
   if (!text) return; // supprimé entre-temps
@@ -924,7 +967,7 @@ async function finishProofread(db: SupabaseClient, job: Job, ctx: Record<string,
   }
   // trace des corrections appliquées (visible dans diagnose.yml)
   await db.from("jobs").update({ ctx: { applied: log, proposed: ((out?.corrections as unknown[]) ?? []).length } }).eq("id", job.id);
-  if (!existing) await queueTranslate(db, textId, groupId, job.mode);
+  if (!existing) await queueTranslate(db, textId, scope, job.mode);
 }
 
 const TRANSLATE_SYSTEM = `You translate Modern Greek reading texts for language learners. Translate faithfully and naturally (not word-for-word), paragraph by paragraph, keeping the same number of paragraphs, so a learner can check their understanding.`;
@@ -1027,7 +1070,7 @@ async function failJob(db: SupabaseClient, job: Job, msg: string, toSync = false
   }
   // relecture impossible : le texte part quand même en traduction, tel quel
   if (final && job.type === "proofread" && job.payload.text_id && !job.payload.existing) {
-    await queueTranslate(db, String(job.payload.text_id), String(job.payload.group_id), job.mode);
+    await queueTranslate(db, String(job.payload.text_id), scopeOf(job.payload), job.mode);
   }
   if (final && job.type === "translate" && job.payload.text_id) {
     await db.from("texts").update({ status: "error" }).eq("id", String(job.payload.text_id));

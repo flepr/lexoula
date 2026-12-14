@@ -103,8 +103,13 @@ async function run(db: SupabaseClient) {
     const mine = items.filter((i) => i.list_id === l.id);
     return { ...l, n: mine.length, pending: mine.filter((i) => [i.lexemes].flat().some((x) => x?.status === "pending")).length };
   });
-  const texts = await inChunks<{ id: string; group_id: string; title: string; created_at: string }>(groupIds,
-    (c) => db.from("texts").select("id, group_id, title, created_at").eq("status", "ready").in("group_id", c).gte("created_at", freshFrom));
+  const texts = [
+    ...await inChunks<{ id: string; group_id: string | null; owner_id: string | null; title: string; created_at: string }>(groupIds,
+      (c) => db.from("texts").select("id, group_id, owner_id, title, created_at").eq("status", "ready").in("group_id", c).gte("created_at", freshFrom)),
+    // textes personnels (écrits avec les mots ajoutés par l'élève)
+    ...await inChunks<{ id: string; group_id: string | null; owner_id: string | null; title: string; created_at: string }>(ids,
+      (c) => db.from("texts").select("id, group_id, owner_id, title, created_at").eq("status", "ready").in("owner_id", c).gte("created_at", freshFrom)),
+  ];
 
   let sent = 0;
   for (const p of profiles) {

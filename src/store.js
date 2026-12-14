@@ -112,7 +112,7 @@ export async function loadProgress() {
 }
 
 export async function loadTexts() {
-  const { data, error } = await sb.from("texts").select("id, group_id, kind, title, title_tr, paragraphs, word_ids, status, created_at")
+  const { data, error } = await sb.from("texts").select("id, group_id, owner_id, kind, title, title_tr, paragraphs, word_ids, status, created_at")
     .order("created_at", { ascending: false }).limit(60);
   if (error) throw error;
   S.texts = data || [];
@@ -121,10 +121,12 @@ export async function loadTexts() {
 // Textes à lire côté élève : ceux des classes dont on est membre. Les profs et l'admin voient aussi,
 // par la base, les textes des autres classes (pour l'espace professeur) : on ne les montre pas ici.
 // Sans aucune classe, un prof voit les textes des classes qu'il enseigne.
+// S'y ajoutent les textes personnels, écrits avec les mots que l'élève a ajoutés lui-même (14/12/2026).
 export function readableTexts() {
-  if (S.memberOf?.size) return S.texts.filter((x) => S.memberOf.has(x.group_id));
+  const own = (x) => x.owner_id && x.owner_id === S.user?.id;
+  if (S.memberOf?.size) return S.texts.filter((x) => own(x) || S.memberOf.has(x.group_id));
   const mine = new Set(S.groups.filter((g) => g.teacher_id === S.user?.id).map((g) => g.id));
-  return S.texts.filter((x) => mine.has(x.group_id));
+  return S.texts.filter((x) => own(x) || mine.has(x.group_id));
 }
 
 export async function loadGroups() {

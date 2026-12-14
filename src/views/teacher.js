@@ -77,7 +77,6 @@ async function renderGroup(el, g) {
         <label for="lw">${esc(t("words_input"))}</label>
         <textarea id="lw" rows="9" lang="el" spellcheck="false" placeholder="ο πατριός\nη μητριά - stepmother\nυιοθετώ"></textarea>
         <span class="muted small">${esc(t("words_help"))}</span>
-        <label class="setting switch" id="ltxrow" ${g.texts_enabled ? "" : "hidden"}><span>${esc(t("list_texts"))}<small class="muted">${esc(t("list_texts_help"))}</small></span><input type="checkbox" id="ltx" checked></label>
         ${costBox()}
         <div class="toolbar"><span class="muted small" id="ln"></span><button class="btn" type="submit">${esc(t("send"))}</button></div>
       </form>
@@ -125,15 +124,13 @@ async function renderGroup(el, g) {
   };
   const lw = $("#lw"), ln = $("#ln");
   lw.addEventListener("input", () => (ln.textContent = t("n_lines", { n: parseWordLines(lw.value).length })));
-  // option « Écrire des textes avec ces mots » (cochée par défaut, seulement si les textes automatiques sont actifs)
-  const wantsTexts = () => g.texts_enabled && $("#ltx").checked;
-  const wantsFast = wireCost(lw, g.id, { texts: wantsTexts, textsInput: $("#ltx") });
+  const wantsFast = wireCost(lw, g.id);
   $("#lf").onsubmit = async (e) => {
     e.preventDefault();
     const items = parseWordLines(lw.value);
     if (!items.length) return lw.focus();
     const btn = e.submitter; if (btn) btn.disabled = true;
-    const { error } = await sb.rpc("submit_list", { p_group: g.id, p_title: $("#lt").value.trim() || "Μάθημα", p_date: $("#ld").value || today(), p_items: items, p_fast: wantsFast(), p_texts: wantsTexts() });
+    const { error } = await sb.rpc("submit_list", { p_group: g.id, p_title: $("#lt").value.trim() || "Μάθημα", p_date: $("#ld").value || today(), p_items: items, p_fast: wantsFast() });
     if (btn) btn.disabled = false;
     if (error) return toast(errMsg(error));
     toast(t("list_added"));
@@ -157,8 +154,6 @@ async function renderGroup(el, g) {
     if (error) { e.target.checked = !on; return toast(errMsg(error)); }
     g.texts_enabled = on;
     $("#stah").textContent = autoTextsHelp(g);
-    $("#ltxrow").hidden = !on;
-    $("#ltx").dispatchEvent(new Event("change"));
     toast(t("saved"));
     loadGroups();
   };

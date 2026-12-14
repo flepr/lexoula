@@ -231,12 +231,16 @@ remplacée reste visible, barrée ou suivie de « remplacée le … ».
   (par exemple par Claude via le connecteur) : les deux passent par `submit_list()`, qui crée toujours une liste. En pratique : après chaque leçon, un texte court (dès que les mots sont prêts) puis
   un texte long le dimanche, et plus rien jusqu'à la leçon suivante (avant : un texte chaque jeudi et chaque dimanche,
   même sans nouvelle leçon, comme pour la classe Γ1 après le 03/12). Les textes demandés à la main restent possibles.
-- 14/12/2026 — À l'import de mots dans une classe, case **« Écrire des textes avec ces mots »**, cochée par défaut
-  (affichée seulement si les textes automatiques de la classe sont actifs). Cochée : texte court dès que les mots sont
-  prêts, puis texte long le dimanche suivant, tous deux **centrés sur ces mots** (les « mots récents » d'un texte sont
-  ceux des listes arrivées depuis le dernier texte du même type). Décochée : la liste ne déclenche aucun texte et ne
-  compte pas comme nouveaux mots ; ses mots restent dans le vivier des textes suivants. Un import par Claude via le
-  connecteur garde l'option cochée sauf demande contraire (`p_texts` de `submit_list()`). Version 2.1.2 (correctif, choix de Fabien).
+- 14/12/2026 — **Textes personnels** (ce que Fabien voulait dès le départ ; remplace la case « Écrire des textes avec ces
+  mots » de l'import d'une classe, livrée en 2.1.2 puis retirée : **une leçon donne toujours ses textes**, le court
+  dès que les mots sont prêts et le long du dimanche). La case passe dans « Ajouter mes propres mots », cochée par
+  défaut : l'élève reçoit un texte court **rien que pour lui** (`texts.owner_id`) dès que ses mots sont prêts, puis un
+  texte long le dimanche suivant, à son niveau, centrés sur ses mots et complétés par ceux de ses classes ; ses mots
+  difficiles (étoilés, erreurs) orientent le texte. Limite choisie par Fabien : **un texte court personnel par jour**
+  (heure de Paris) ; les ajouts suivants du jour vont dans le texte long du dimanche (seulement pour les mots ajoutés
+  dans les 7 derniers jours). Pas de texte du jeudi pour les mots personnels. Pause générale de l'admin : s'applique
+  aussi. Pas de lien de partage pour un texte personnel. Notification « nouveau texte » comme pour la classe.
+  Version 2.1.3 (correctif, choix de Fabien).
 - 11/11/2026 — **Numéro de version** affiché dans Réglages › À propos, même logique que MuscleMap : majeure (x.0),
   mineure (0.x), correctif (0.1.x). Seule source : `version` de `package.json` (injectée au build). Claude incrémente
   seul le correctif ; il **demande l'accord de Fabien** avant toute mineure ou majeure (éviter l'inflation des numéros).

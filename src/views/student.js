@@ -225,7 +225,7 @@ function bindJoin(el) {
 
 function textCard(x, id) {
   return `<button class="card tcard" ${id ? `id="${id}"` : `data-t="${esc(x.id)}"`}>
-    <div class="meta"><span class="badge ${x.kind === "long" ? "long" : ""}">${esc(x.kind === "long" ? t("long_text") : t("short_text"))}</span>${esc(fmtDate(x.created_at))} · ${esc(t("n_lesson_words", { n: x.word_ids?.length || 0 }))}</div>
+    <div class="meta"><span class="badge ${x.kind === "long" ? "long" : ""}">${esc(x.kind === "long" ? t("long_text") : t("short_text"))}</span>${x.owner_id ? `<span class="badge">${esc(t("my_words_text"))}</span>` : ""}${esc(fmtDate(x.created_at))} · ${esc(t("n_lesson_words", { n: x.word_ids?.length || 0 }))}</div>
     <span class="t" lang="el">${esc(x.title)}</span><span class="muted">${esc(pick(x.title_tr))}</span></button>`;
 }
 
@@ -250,6 +250,7 @@ export function renderWords(el) {
         <label for="pt">${esc(t("list_title"))}</label><input id="pt" maxlength="80" value="${esc(fmtDate(today(), { day: "numeric", month: "long" }))}">
         <label for="pw">${esc(t("words_input"))}</label><textarea id="pw" rows="7" lang="el" spellcheck="false"></textarea>
         <span class="muted small">${esc(t("words_help"))}</span>
+        <label class="setting switch"><span>${esc(t("list_texts"))}<small class="muted">${esc(t("list_texts_help"))}</small></span><input type="checkbox" id="ptx" checked></label>
         ${costBox()}
         <div class="toolbar"><span class="muted small" id="pn"></span><button class="btn small" type="submit">${esc(t("submit_list"))}</button></div>
       </form></details>
@@ -270,7 +271,7 @@ export function renderWords(el) {
     e.preventDefault();
     const items = parseWordLines(pw.value);
     if (!items.length) return;
-    const { error } = await sb.rpc("submit_list", { p_group: null, p_title: $("#pt").value.trim() || "—", p_date: today(), p_items: items, p_fast: wantsFast() });
+    const { error } = await sb.rpc("submit_list", { p_group: null, p_title: $("#pt").value.trim() || "—", p_date: today(), p_items: items, p_fast: wantsFast(), p_texts: $("#ptx").checked });
     if (error) return toast(/weekly_limit/.test(error.message) ? t("weekly_limit") : t("error_generic"));
     toast(t("list_sent"));
     pw.value = ""; pn.textContent = "";
@@ -349,7 +350,8 @@ export function renderTexts(el) {
 // texte ouvert : lecteur partagé avec la page publique (src/reader.js)
 function renderReader(el, x) {
   const g = S.groups.find((gr) => gr.id === x.group_id);
-  const canShare = !g || g.sharing_enabled !== false;
+  // texte personnel : pas de lien de partage (le partage passe par la classe)
+  const canShare = !x.owner_id && (!g || g.sharing_enabled !== false);
   renderReaderView(el, x, {
     top: `<button class="link" id="rback">${esc(t("all_texts"))}</button>`,
     wordOf: (id) => S.byId.get(id),
@@ -357,7 +359,7 @@ function renderReader(el, x) {
     onWord: openSheet,
     audioKnown: true,
     share: canShare ? () => shareText(x) : null,
-    album: g?.name,
+    album: x.owner_id ? t("my_words_text") : g?.name,
   });
   $("#rback").onclick = () => { stopSpeech(); readerStopped(); S.reading = null; renderTexts(el); window.scrollTo(0, 0); };
   if (canShare) prefetchShare(x);

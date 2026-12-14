@@ -56,7 +56,8 @@ function streakEndingAt(activity, day) {
 }
 
 // u : { id, lang, notif, size, activity: Map(jour → réponses), groups: Map(group_id → joined_at ISO), logged: Set("kind|ref") }
-// ctx : { now: Date, lists: [{ id, group_id, title, created_at, n, pending }], texts: [{ id, group_id, title, created_at }] }
+// ctx : { now: Date, lists: [{ id, group_id, title, created_at, n, pending }], texts: [{ id, group_id, owner_id, title, created_at }] }
+//   (texte personnel : owner_id renseigné, group_id nul ; notifié à son seul propriétaire)
 export function planUser(u, ctx) {
   const out = [];
   const notif = u.notif || {};
@@ -103,7 +104,10 @@ export function planUser(u, ctx) {
     const lastAny = (u.activity.get(local.date) || 0) > 0 ? local.date : lastActiveBefore(u.activity, local.date);
     const ref = [lastAny, sinceDay].filter(Boolean).sort().pop();
     if (ref && dayDiff(ref, local.date) <= LAST_DAY) {
-      const cands = ctx.texts.filter((x) => fresh(x.created_at, x.group_id) && !u.logged.has(`texts|${x.id}`))
+      const freshText = (x) => x.owner_id
+        ? x.owner_id === u.id && Date.parse(x.created_at) > since && now - Date.parse(x.created_at) < FRESH_MS
+        : fresh(x.created_at, x.group_id);
+      const cands = ctx.texts.filter((x) => freshText(x) && !u.logged.has(`texts|${x.id}`))
         .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
       if (cands.length) {
         const x = cands[0];
