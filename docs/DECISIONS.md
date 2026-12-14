@@ -225,6 +225,11 @@ remplacée reste visible, barrée ou suivie de « remplacée le … ».
   **Général** (admin seulement) : interrupteur « Textes automatiques dans toutes les classes » dans l'onglet Τάξεις,
   tout en bas de l'onglet, sous la liste des comptes (déplacée le 13/11/2026 : réglage rarement utilisé) ; chaque classe garde son propre réglage pour la reprise. Dans les deux cas, les
   boutons « Nouveau texte court / long » restent utilisables.
+- 14/12/2026 — Textes automatiques **seulement s'il y a de nouveaux mots** : le texte court du jeudi et le texte long du
+  dimanche ne sont écrits que si la classe a reçu une nouvelle liste depuis le dernier texte **du même type** (court ou
+  long, quelle que soit son origine). En pratique : après chaque leçon, un texte court (dès que les mots sont prêts) puis
+  un texte long le dimanche, et plus rien jusqu'à la leçon suivante (avant : un texte chaque jeudi et chaque dimanche,
+  même sans nouvelle leçon, comme pour la classe Γ1 après le 03/12). Les textes demandés à la main restent possibles.
 - 11/11/2026 — **Numéro de version** affiché dans Réglages › À propos, même logique que MuscleMap : majeure (x.0),
   mineure (0.x), correctif (0.1.x). Seule source : `version` de `package.json` (injectée au build). Claude incrémente
   seul le correctif ; il **demande l'accord de Fabien** avant toute mineure ou majeure (éviter l'inflation des numéros).
