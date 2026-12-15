@@ -93,7 +93,8 @@ export const T = {
       theme: "Technology & media",
       vocab: ["addiction", "addictive", "to scroll", "it distracts me", "device"],
       short_text: "Short text", text_tr: "Five more minutes", lesson_words: "Lesson words: 5",
-      levels: ["Never seen", "Weak", "In progress", "Acquired"], streak: "streak",
+      levels: ["Never seen", "Weak", "In progress", "Acquired"],
+      sk_days: "days in a row", sk_left: "9 more answers to finish today's session.",
     },
   },
 
@@ -183,7 +184,8 @@ export const T = {
       theme: "Écrans, médias & technologie",
       vocab: ["addiction, dépendance", "addictif", "faire défiler (scroller)", "ça me distrait", "appareil"],
       short_text: "Texte court", text_tr: "Encore cinq minutes", lesson_words: "Mots du cours : 5",
-      levels: ["Jamais vus", "Fragiles", "En cours", "Acquis"], streak: "série",
+      levels: ["Jamais vus", "Fragiles", "En cours", "Acquis"],
+      sk_days: "jours d'affilée", sk_left: "Encore 9 réponses pour finir ta session du jour.",
     },
   },
 
@@ -273,7 +275,8 @@ export const T = {
       theme: "Technik & Medien",
       vocab: ["Sucht, Abhängigkeit", "süchtig machend", "scrollen", "das lenkt mich ab", "Gerät"],
       short_text: "Kurzer Text", text_tr: "Noch fünf Minuten", lesson_words: "Wörter aus dem Unterricht: 5",
-      levels: ["Noch nie gesehen", "Unsicher", "Im Aufbau", "Gelernt"], streak: "Serie",
+      levels: ["Noch nie gesehen", "Unsicher", "Im Aufbau", "Gelernt"],
+      sk_days: "Tage in Folge", sk_left: "Noch 9 Antworten bis zum Ende deiner heutigen Übung.",
     },
   },
 
@@ -363,7 +366,8 @@ export const T = {
       theme: "Tecnología y medios",
       vocab: ["adicción", "adictivo", "hacer scroll", "me distrae", "aparato, dispositivo"],
       short_text: "Texto corto", text_tr: "Cinco minutos más", lesson_words: "Palabras de clase: 5",
-      levels: ["Nunca vistas", "Débiles", "En curso", "Adquiridas"], streak: "racha",
+      levels: ["Nunca vistas", "Débiles", "En curso", "Adquiridas"],
+      sk_days: "días seguidos", sk_left: "Te faltan 9 respuestas para terminar la sesión de hoy.",
     },
   },
 
@@ -453,7 +457,8 @@ export const T = {
       theme: "Tecnologia e media",
       vocab: ["dipendenza", "che crea dipendenza", "scorrere (scrollare)", "mi distrae", "dispositivo"],
       short_text: "Testo breve", text_tr: "Ancora cinque minuti", lesson_words: "Parole delle lezioni: 5",
-      levels: ["Mai viste", "Deboli", "In corso", "Acquisite"], streak: "serie",
+      levels: ["Mai viste", "Deboli", "In corso", "Acquisite"],
+      sk_days: "giorni di fila", sk_left: "Ancora 9 risposte per finire la sessione di oggi.",
     },
   },
 
@@ -543,7 +548,8 @@ export const T = {
       theme: "Технологии и СМИ",
       vocab: ["зависимость", "вызывающий привыкание", "листать (скроллить)", "это меня отвлекает", "устройство"],
       short_text: "Короткий текст", text_tr: "Ещё пять минут", lesson_words: "Слов из уроков: 5",
-      levels: ["Ещё не видел(а)", "Слабые", "В процессе", "Выучены"], streak: "серия",
+      levels: ["Ещё не видел(а)", "Слабые", "В процессе", "Выучены"],
+      sk_days: "дней подряд", sk_left: "Осталось ответов: 9 — и занятие на сегодня завершено.",
     },
   },
 
@@ -633,7 +639,8 @@ export const T = {
       theme: "Technologia i media",
       vocab: ["uzależnienie", "uzależniający", "przewijać (scrollować)", "to mnie rozprasza", "urządzenie"],
       short_text: "Krótki tekst", text_tr: "Jeszcze pięć minut", lesson_words: "Słowa z lekcji: 5",
-      levels: ["Jeszcze niewidziane", "Słabe", "W toku", "Opanowane"], streak: "seria",
+      levels: ["Jeszcze niewidziane", "Słabe", "W toku", "Opanowane"],
+      sk_days: "dni z rzędu", sk_left: "Jeszcze 9 odpowiedzi do końca dzisiejszej sesji.",
     },
   },
 
@@ -723,7 +730,8 @@ export const T = {
       theme: "Teknoloji ve medya",
       vocab: ["bağımlılık", "bağımlılık yapan", "kaydırmak (scroll)", "dikkatimi dağıtıyor", "cihaz"],
       short_text: "Kısa metin", text_tr: "Beş dakika daha", lesson_words: "Ders kelimesi: 5",
-      levels: ["Hiç görülmemiş", "Zayıf", "Sürüyor", "Öğrenildi"], streak: "seri",
+      levels: ["Hiç görülmemiş", "Zayıf", "Sürüyor", "Öğrenildi"],
+      sk_days: "gün üst üste", sk_left: "Bugünün çalışmasını bitirmek için 9 cevap kaldı.",
     },
   },
 };

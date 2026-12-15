@@ -1,5 +1,8 @@
 // Construit la vitrine statique de lexoula.gr : une page par langue, sans dépendance.
 // node site/build.mjs --out dist-site [--app https://app.lexoula.gr/] [--privacy https://app.lexoula.gr/privacy.html] [--cname lexoula.gr] [--site https://lexoula.gr/]
+// Image de partage (og.png, vitrine et appli) : node site/build.mjs --out /tmp/og --og, puis
+//   google-chrome --headless --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 --screenshot=site/og.png /tmp/og/og.html
+//   et copier site/og.png dans public/og.png. À refaire quand l'écran d'accueil de l'appli change.
 // Les adresses relatives (aperçu sous flepr.github.io/lexoula/site/) sont corrigées pour les pages de langue.
 import { mkdirSync, writeFileSync, copyFileSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -22,6 +25,14 @@ const pathOf = (l) => (l === "en" ? "" : `${l}/`);
 const ig = (h) => `<a href="https://www.instagram.com/${h}/" rel="noopener">@${h}</a>`;
 
 // ─────────────────────────────────────────── démo (téléphone animé, non interactif)
+// flamme de la série, même dessin que flame() dans src/streak.js (avec étincelles, la série passe 7 jours)
+const flame = (size) => `<svg class="p-flame" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">
+  <path class="f1" d="M12.6 1.8c.4 3.1 2.6 5 4.4 7.2 1.6 2 2.6 4.1 2.6 6.4 0 4.2-3.4 7.1-7.6 7.1S4.4 19.6 4.4 15.4c0-2.7 1.3-4.9 3-6.5.3 1.5 1 2.6 2.1 3.2-.3-4.2.9-7.7 3.1-10.3z"/>
+  <path class="f2" d="M12.4 9.2c.5 2 2 3.2 3.1 4.6.8 1 1.3 2.1 1.3 3.3 0 2.6-2.1 4.4-4.8 4.4s-4.8-1.8-4.8-4.4c0-1.6.8-2.9 1.9-3.8.2.9.7 1.6 1.4 2 0-2.4.6-4.3 1.9-6.1z"/>
+  <path class="f3" d="M12.2 14.6c.4 1 1.1 1.7 1.7 2.4.4.5.7 1.1.7 1.7 0 1.4-1.1 2.3-2.5 2.3s-2.5-.9-2.5-2.3c0-.8.4-1.5 1-2 .1.4.4.8.7 1 .1-1.2.4-2.2.9-3.1z"/>
+  <path class="fs" d="M20.2 3.2l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5z"/><path class="fs" d="M4.2 5.6l.35 1 1 .35-1 .35-.35 1-.35-1-1-.35 1-.35z"/>
+</svg>`;
+
 function phone(t) {
   const d = t.dm;
   const tabs = (cur) => `<nav class="p-tabs">${[["Σήμερα", 0], ["Λέξεις", 1], ["Κείμενα", 2], ["Πρόοδος", 3]]
@@ -29,7 +40,11 @@ function phone(t) {
   const shead = (pct, n) => `<div class="p-shead"><span class="p-x">×</span><span class="p-pbar"><i style="width:${pct}%"></i></span><span class="p-count">${n}/15</span></div>`;
   const say = `<span class="p-say"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>`;
   const star = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="currentColor"/></svg>`;
-  const days = Array.from({ length: 14 }, (_, i) => `<i class="${i === 13 ? "today" : i > 1 && i !== 6 ? "on" : ""}"></i>`).join("");
+  // série de jours, comme dans l'appli depuis la 1.9.0 (src/streak.js) : flamme, carte de l'accueil, 7 derniers jours
+  const top = `<div class="p-top"><span class="p-brand" lang="el">Λεξούλα</span><span class="p-streak">${flame(15)}<b>12</b></span></div>`;
+  const check = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const week = `<div class="p-week">${Array.from({ length: 7 }, (_, i) => `<i class="on${i === 6 ? " now" : ""}">${check}</i>`).join("")}</div>`;
+  const skNum = () => `<span class="p-sknum"><b>12</b><span>${esc(d.sk_days)}</span></span>`;
   const vocab = [
     ["ο εθισμός", d.vocab[0], "", "ok"], ["εθιστικός, -ή, -ό", d.vocab[1], "", "weak"],
     ["σκρολάρω", d.vocab[2], "αόρ. σκρόλαρα", "mid"], ["μου αποσπάει την προσοχή", d.vocab[3], "", "mid"],
@@ -39,15 +54,16 @@ function phone(t) {
   <div class="p-status"><span>9:41</span><span class="p-island"></span><span class="p-batt"></span></div>
 
   <div class="p-scene" data-s="0">
-    <div class="p-top"><span class="p-brand" lang="el">Λεξούλα</span><span class="p-streak"><b>12</b> ${esc(d.streak)}</span></div>
+    ${top}
     <div class="p-body">
       <span class="p-eyebrow" data-date></span>
       <p class="p-hello" lang="el">Καλημέρα!</p>
+      <div class="p-card p-skcard"><span class="p-sktop">${flame(36)}<span class="p-sktxt">${skNum()}<span class="p-skmsg">${esc(d.sk_left)}</span></span></span>
+        <span class="p-skgoal"><span>${esc(d.session)}</span><b>6 / 15</b></span><span class="p-skbar"><i style="width:40%"></i></span></div>
       <div class="p-card">
         <span class="p-eyebrow">${esc(d.session)} · ${esc(d.nq)}</span>
-        <div class="p-nums"><div><b>9</b><span>${esc(d.to_review)}</span></div><div><b>6</b><span>${esc(d.fresh)}</span></div><div><b>0</b><span>${esc(d.answers)}</span></div></div>
+        <div class="p-nums"><div><b>9</b><span>${esc(d.to_review)}</span></div><div><b>6</b><span>${esc(d.fresh)}</span></div><div><b>6</b><span>${esc(d.answers)}</span></div></div>
         <span class="p-btn" data-tap>${esc(d.start)}</span>
-        <div class="p-days">${days}</div>
       </div>
       <div class="p-card"><span class="p-eyebrow">${esc(d.latest)} · 19/10 · 21</span>
         <div class="p-chips" lang="el"><span>τολμώ</span><span>διστάζω</span><span>μετανιώνω</span><span>η απώλεια</span><span>εκρήγνυμαι</span></div></div>
@@ -77,7 +93,7 @@ function phone(t) {
   </div>
 
   <div class="p-scene" data-s="3">
-    <div class="p-top"><span class="p-brand" lang="el">Λεξούλα</span><span class="p-streak"><b>12</b> ${esc(d.streak)}</span></div>
+    ${top}
     <div class="p-body">
       <div class="p-ghead"><b>${esc(d.theme)}</b><span lang="el">Τεχνολογία & μέσα</span></div>
       ${vocab.map(([g, m, f, lv], i) => `<div class="p-row"><i class="p-dot lv-${lv}"></i><div><span class="p-hw" lang="el">${esc(g)}</span><span class="p-fr">${esc(m)}</span>${f ? `<span class="p-forms" lang="el">${esc(f)}</span>` : ""}</div><span class="p-star" ${i === 1 ? "data-tap" : ""}>${star}</span></div>`).join("")}
@@ -86,7 +102,7 @@ function phone(t) {
   </div>
 
   <div class="p-scene" data-s="4">
-    <div class="p-top"><span class="p-brand" lang="el">Λεξούλα</span><span class="p-streak"><b>12</b> ${esc(d.streak)}</span></div>
+    ${top}
     <div class="p-body">
       <span class="p-meta"><span class="p-badge">${esc(d.short_text)}</span>${esc(d.lesson_words)}</span>
       <p class="p-rtitle" lang="el">Πέντε λεπτά ακόμα</p>
@@ -99,13 +115,13 @@ function phone(t) {
   </div>
 
   <div class="p-scene" data-s="5">
-    <div class="p-top"><span class="p-brand" lang="el">Λεξούλα</span><span class="p-streak"><b>12</b> ${esc(d.streak)}</span></div>
+    ${top}
     <div class="p-body">
       <div class="p-card"><span class="p-eyebrow">${esc(d.tabs[1])} · 235</span>
         <div class="p-levels"><i class="lv-new" style="--w:22%"></i><i class="lv-weak" style="--w:12%"></i><i class="lv-mid" style="--w:27%"></i><i class="lv-ok" style="--w:39%"></i></div>
         <div class="p-legend">${d.levels.map((l, i) => `<span><i class="lv-${["new", "weak", "mid", "ok"][i]}"></i>${esc(l)}<b>${[52, 28, 63, 92][i]}</b></span>`).join("")}</div>
       </div>
-      <div class="p-card"><span class="p-eyebrow"><b class="p-big-n">12</b> ${esc(d.streak)}</span><div class="p-days">${days}</div></div>
+      <div class="p-card p-skcard"><span class="p-sktop">${flame(36)}${skNum()}</span>${week}</div>
     </div>
     ${tabs(3)}
   </div>
@@ -183,7 +199,7 @@ function page(l) {
   <meta property="og:title" content="${esc(t.meta_title)}">
   <meta property="og:description" content="${esc(t.meta_desc)}">
   <meta property="og:url" content="${SITE}${pathOf(l)}">
-  <meta property="og:image" content="${SITE}og.png">
+  <meta property="og:image" content="${SITE}og.png?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="${l}">
@@ -327,6 +343,35 @@ function page(l) {
 `;
 }
 
+// page 1200 × 630 de l'image de partage (seulement avec --og, jamais publiée) : entrée de dictionnaire et accueil de l'appli
+function ogPage() {
+  const t = T.en;
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="site.css">
+<style>
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { position: relative; }
+  .og-entry { position: absolute; left: 56px; top: 150px; width: 620px; }
+  .og-entry .word { font-size: 150px; }
+  .og-entry .pron { margin-top: 26px; font-size: 15.5px; }
+  .og-entry .pron span { font-size: 17.5px; }
+  .og-sense { margin-top: 18px; font: 400 27px/1.5 var(--f-read); color: var(--ink); }
+  .og-phone { position: absolute; left: 834px; top: 150px; }
+  .og-phone .phone { --pw: 300px; padding: 11px; }
+  .og-phone .p-scene[data-s="0"] { opacity: 1; visibility: visible; }
+  .og-phone .p-finger { display: none; }
+</style></head>
+<body>
+  <div class="og-entry">
+    <h1 class="word" lang="el">Λεξούλα</h1>
+    <p class="pron"><span lang="el">[λε-ξού-λα]</span> /lɛˈksu.la/ <i>${esc(t.pos)}</i></p>
+    <p class="og-sense">${esc(t.sense)}</p>
+  </div>
+  <div class="og-phone">${phone(t).replace("<span class=\"p-eyebrow\" data-date></span>", "<span class=\"p-eyebrow\">Monday, October 26</span>")}</div>
+</body></html>
+`;
+}
+
 // petit motif « QR » décoratif, déterministe (pas un vrai code)
 function qr() {
   let seed = 7, out = "";
@@ -353,6 +398,7 @@ for (const f of readdirSync(join(here, "fonts"))) copyFileSync(join(here, "fonts
 copyFileSync(join(here, "site.js"), join(OUT, "site.js"));
 for (const f of ["favicon-64.png", "apple-touch-icon.png"]) copyFileSync(join(here, "..", "public", f), join(OUT, f));
 try { copyFileSync(join(here, "og.png"), join(OUT, "og.png")); } catch { /* image de partage pas encore générée */ }
+if (process.argv.includes("--og")) writeFileSync(join(OUT, "og.html"), ogPage());
 if (CNAME) writeFileSync(join(OUT, "CNAME"), CNAME + "\n");
 writeFileSync(join(OUT, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);
 writeFileSync(join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${LANGS.map((l) => `  <url><loc>${SITE}${pathOf(l)}</loc>${LANGS.map((x) => `<xhtml:link rel="alternate" hreflang="${x}" href="${SITE}${pathOf(x)}"/>`).join("")}</url>`).join("\n")}\n</urlset>\n`);

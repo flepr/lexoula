@@ -11,6 +11,7 @@ Avant : versions de test 0.x sur `flepr.github.io/lexoula/` (en ligne depuis le 
 
 | Version | Date | Contenu |
 |---|---|---|
+| 2.1.4 | 15/12/2026 | Image d'aperçu des liens (WhatsApp, Instagram, iMessage) refaite avec l'accueil actuel : série de jours (flamme, carte « 12 jours d'affilée ») au lieu des petits carrés ; même mise à jour dans la démo de la vitrine |
 | 2.1.3 | 14/12/2026 | Textes personnels : un élève qui ajoute ses propres mots (case « Écrire des textes avec ces mots », cochée par défaut) reçoit un texte court rien que pour lui (un par jour au plus) puis un long le dimanche suivant, avec notification ; case retirée de l'import d'une classe (une leçon donne toujours ses textes). Correctif, choix de Fabien |
 | 2.1.2 | 14/12/2026 | Import de mots dans une classe : case « Écrire des textes avec ces mots » (cochée par défaut) ; texte court dès que les mots sont prêts puis texte long le dimanche suivant, centrés sur ces mots ; décochée, aucun texte. Correctif, choix de Fabien |
 | 2.1.1 | 14/12/2026 | Textes automatiques : le texte court du jeudi et le texte long du dimanche ne sont plus écrits sans nouvelle leçon depuis le dernier texte du même type (un court et un long par leçon) ; libellés mis à jour |
