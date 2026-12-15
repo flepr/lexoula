@@ -86,6 +86,10 @@ jobs:
         if: steps.check.outputs.ok == 'true'
         run: /tmp/run.sh functions-notify supabase functions deploy notify --project-ref "$PROJECT_REF" --no-verify-jwt
 
+      - name: Fonction stats (widget iPhone)
+        if: steps.check.outputs.ok == 'true'
+        run: /tmp/run.sh functions-stats supabase functions deploy stats --project-ref "$PROJECT_REF" --no-verify-jwt
+
       - name: Vérification rapide
         if: steps.check.outputs.ok == 'true'
         run: |

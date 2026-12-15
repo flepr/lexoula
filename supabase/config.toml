@@ -4,3 +4,6 @@ project_id = "bffjndnxeynyoseryfzs"
 
 [functions.worker]
 verify_jwt = false
+
+[functions.stats]
+verify_jwt = false
