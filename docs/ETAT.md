@@ -1,6 +1,6 @@
 # Λεξούλα — état du projet
 
-Mis à jour le 17/12/2026. Document vivant : à mettre à jour à la fin de chaque session de travail
+Mis à jour le 22/12/2026. Document vivant : à mettre à jour à la fin de chaque session de travail
 (voir `CLAUDE.md`). Décisions : `docs/DECISIONS.md`. Réglages des services : `docs/CONFIGURATION.md`.
 
 ## En bref
@@ -43,6 +43,7 @@ Objectif : mise en service pour le groupe Ομαδικό Β2 début novembre 202
 ## Bloqué ou en attente
 | Sujet | Bloqué par | Prochaine action |
 |---|---|---|
+| Audio : crédits Gemini épuisés depuis le 03/12 | Fabien | Racheter des crédits sur aistudio.google.com (idéalement avec rechargement automatique) ; la génération reprend seule sous 6 h, ≈ 6 jours pour les 551 fichiers en attente (≈ 2 $) |
 | Fin de bascule vers `app.lexoula.gr` | Fabien | Réinstaller les icônes d'écran d'accueil existantes (Fabien, proches de la classe de démo, Στέφανος) ; plus tard, retirer `flepr.github.io/lexoula/**` des Redirect URLs Supabase |
 | Redirection `contact@lexoula.gr` → me.com | Fabien (Gandi) | MX en place ; créer la redirection dans la rubrique e-mail du domaine |
 | Brevo (SMTP) puis modèles d'e-mail avec `{{ .Token }}` | Domaine (DNS) | Les modèles ne sont modifiables qu'après le SMTP ; ensuite passer `EMAIL_MODE` de `"off"` à `"code"` dans `src/views/login.js` |
@@ -86,6 +87,7 @@ Objectif : mise en service pour le groupe Ομαδικό Β2 début novembre 202
 - Domaine `lexoula.gr` : renouvellement annuel chez Gandi.
 
 ## Journal
+- **22/12/2026** — Mots sans voix (signalé par Fabien) : crédits Gemini épuisés depuis le 03/12 à 8 h 18 (HTTP 402), aucun fichier audio créé depuis ; la fonction réessaie toutes les 6 h. Il manque 551 fichiers (238 de mots, 242 de phrases d'exemple, 71 paragraphes), soit ≈ 2 $ : 214 mots sur 952, dont Β2 leçons 11 et 12, Γ1 leçons 7 à 12, et tous les textes depuis le 03/12. Deux paragraphes (textes des 15/11 et 22/11) abandonnés après trois refus du filtre « SAFETY » de Google. Enrichissement des mots et textes (Claude) non touché. Aucun changement de code.
 - **17/12/2026** — Leçon « Μάθημα 12 » (cours Β2 du 14/12, dernier cours de la session d'automne, 50 mots, Quizlet de Στέφανος « 12ο ομαδικό Β2 ») importée par Claude via le connecteur Supabase (`submit_list` au nom du compte admin, classe « Ομαδικό Β2 φθινόπωρο 2026 », traitement en lot ; liste `f516bef6-e2a9-48bc-a0e2-bed43b3938f6`). 8 mots déjà dans le dictionnaire (διστάζω, ανακούφιση, υπεραναλύω, κέντρο ανακύκλωσης, δεξιότητα, εκμετάλλευση, κάστανα, επιβιώνω), 42 enrichis en < 10 min ; γκρινιάζω rattaché à l'entrée existante « γκρινιάζω, παραπονιέμαι ». Texte court « Το ξεκαθάρισμα της αποθήκης » écrit et relu, traductions en cours. Coût IA ≈ 0,37 $ hors audio.
 - **17/12/2026 (suite)** — Leçon « Μάθημα 11 » (cours Β2 du 07/12, oubliée, 20 mots, captures du Quizlet de Στέφανος envoyées par Fabien) importée de la même façon, datée du 07/12 (`my_lessons()` trie par date de leçon : « Μάθημα 12 » reste la dernière leçon) ; liste `dc04d397-d7b1-4397-9353-78e7bc5cf683`. 1 mot déjà connu (αβέβαιος), 19 enrichis en < 8 min ; « μιλάω άπταιστα (φαρσί) » ramené à « μιλάω άπταιστα ». Texte court « Η Δάφνη και ο πάγος » écrit. Coût IA ≈ 0,18 $ hors audio.
 - **15/12/2026 (soir)** — Version **2.1.4** (correctif) : l'aperçu des liens (WhatsApp, Instagram) montrait encore l'ancien accueil avec les petits carrés (signalé par Fabien). Image `og.png` refaite avec l'accueil actuel (pastille flamme, carte « 12 days in a row », barre 6 / 15) ; même changement dans la démo du téléphone de la vitrine (accueil et onglet Πρόοδος, textes dans les 8 langues). L'image se génère désormais depuis `site/build.mjs --og` (commande en tête du fichier), puis copie dans `public/og.png`. Adresse de l'image suffixée `?v=2` (appli, page de texte partagé, vitrine) pour que les applis ne gardent pas l'ancienne en cache ; un lien déjà envoyé garde son ancien aperçu.
