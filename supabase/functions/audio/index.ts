@@ -11,6 +11,7 @@
 //  * crédits épuisés, plafond atteint ou clé refusée : pause de 6 h, puis nouvel essai ; quota par minute : le délai
 //    indiqué par Google (8 requêtes au plus par réveil pour rester sous la limite) ; quota du jour (≈ 100 requêtes pour
 //    le modèle preview) : pause jusqu'à minuit heure du Pacifique, où Google le remet à zéro ;
+//  * texte refusé par le filtre « SAFETY » de Google : essayé aussitôt avec l'autre modèle ;
 //  * un texte qui échoue 3 fois est abandonné ; dans tous ces cas l'appli lit avec la voix de l'appareil.
 // Limites Supabase : 2 s de calcul par appel (l'encodage MP3 en consomme l'essentiel), 150 s au total.
 
@@ -228,7 +229,7 @@ async function run(db: SupabaseClient) {
       const attempts = (prev?.attempts ?? 0) + 1;
       await db.from("audio").upsert({ key, text, status: "pending", attempts, last_error: null, updated_at: stamp() });
       let lastErr = "";
-      let ok = false;
+      let ok = false, refused = false;
       for (const m of alive()) {
         try {
           calls++;
@@ -255,6 +256,10 @@ async function run(db: SupabaseClient) {
           lastErr = `${m.id} · ${err.message}`;
           console.error(lastErr);
           if (err.kind === "model") { state.dead[m.id] = stamp(); continue; } // modèle suivant
+          // refus du filtre de Google (souvent à tort, sur des phrases banales) : l'autre modèle, pour ce texte seulement ;
+          // si lui aussi échoue, la tentative compte et la file continue
+          if (err.kind === "item" && /SAFETY|PROHIBITED_CONTENT/.test(err.message)) { refused = true; continue; }
+          if (refused) break;
           if (err.kind === "pause" || err.kind === "transient") {
             state.pause_until = new Date(Date.now() + err.pauseMin * 60_000).toISOString();
             stop = true;
