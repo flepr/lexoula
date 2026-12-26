@@ -1,0 +1,45 @@
+# Λεξούλα — banc d'essai de la vérification des textes (lecture seule : ne modifie ni la base ni l'appli)
+# Se lance en poussant une modification de .github/text-qa.json sur la branche text-qa ; résultats sur la branche text-qa-out.
+name: Banc d'essai textes
+on:
+  push:
+    branches: [text-qa]
+    paths: [".github/text-qa.json"]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      PROJECT_REF: bffjndnxeynyoseryfzs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Lire les textes
+        run: |
+          supabase link --project-ref "$PROJECT_REF" --password "$PGPASSWORD" > /dev/null 2>&1
+          sudo apt-get install -y -qq postgresql-client > /dev/null 2>&1 || true
+          psql "$(cat supabase/.temp/pooler-url)" -X -A -t -c "set default_transaction_read_only = on" -c "
+            select json_build_object(
+              'texts', (select json_agg(json_build_object('id', t.id, 'title', t.title, 'kind', t.kind, 'level', g.level, 'paragraphs', t.paragraphs) order by t.created_at desc)
+                        from public.texts t left join public.groups g on g.id = t.group_id where t.status = 'ready' and t.owner_id is null),
+              'lex', (select json_agg(json_build_object('id', id, 'gr', data->>'gr', 'en', data->'tr'->>'en')) from public.lexemes where status = 'ready'))" | tail -n 1 > /tmp/input.json
+          wc -c /tmp/input.json
+      - name: Rejouer la chaîne
+        run: node .github/text-qa.mjs /tmp/input.json /tmp/out 2>&1 | tee /tmp/log.txt; mkdir -p /tmp/out; cp /tmp/log.txt /tmp/out/
+      - name: Déposer les résultats
+        if: always()
+        run: |
+          cd /tmp/out && git init -q -b text-qa-out
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -q -m "Text QA ${{ github.run_id }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" text-qa-out
