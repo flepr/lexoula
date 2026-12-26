@@ -11,6 +11,7 @@ Avant : versions de test 0.x sur `flepr.github.io/lexoula/` (en ligne depuis le 
 
 | Version | Date | Contenu |
 |---|---|---|
+| 2.1.6 | 26/12/2026 | Textes vérifiés avant publication : contrôle technique, relecture phrase par phrase par un modèle plus puissant, nouvelle relecture du texte corrigé, une réécriture si besoin ; un texte encore fautif est retenu et signalé à l'admin (carte « Textes à examiner » dans Τάξεις, notification) |
 | 2.1.5 | 25/12/2026 | Relecture de tous les textes : 32 paragraphes corrigés dans 20 textes (mots écrits deux fois, accords, temps, tournures) ; voix : un paragraphe refusé par le filtre de Google est lu par le modèle de secours |
 | 2.1.4 | 15/12/2026 | Image d'aperçu des liens (WhatsApp, Instagram, iMessage) refaite avec l'accueil actuel : série de jours (flamme, carte « 12 jours d'affilée ») au lieu des petits carrés ; même mise à jour dans la démo de la vitrine |
 | 2.1.3 | 14/12/2026 | Textes personnels : un élève qui ajoute ses propres mots (case « Écrire des textes avec ces mots », cochée par défaut) reçoit un texte court rien que pour lui (un par jour au plus) puis un long le dimanche suivant, avec notification ; case retirée de l'import d'une classe (une leçon donne toujours ses textes). Correctif, choix de Fabien |

@@ -276,3 +276,9 @@ remplacée reste visible, barrée ou suivie de « remplacée le … ».
   récent seulement s'il y en a plusieurs). Choix de Claude, à confirmer : l'interrupteur « Rappel quotidien » coupe tout. Aucune action manuelle :
   la paire de clés VAPID est créée par la fonction et gardée dans la base. Sur iPhone, Web Push n'existe que dans
   l'appli installée : ailleurs, la carte d'installation reste la seule invitation ; l'e-mail de secours viendra avec Brevo.
+- 26/12/2026 — **Aucun texte n'est publié sans vérification** (demande de Fabien, après des fautes dans les textes). Chaîne intégrée au
+  worker plutôt qu'un agent séparé passant après coup : contrôle technique sans IA, relecture phrase par phrase par un modèle plus
+  puissant (Claude Opus 5.6 ; l'écriture et la traduction restent sur Sonnet), nouvelle relecture du texte corrigé jusqu'à ce qu'il
+  soit propre, une réécriture au plus. Sinon le texte est retenu et signalé à l'admin, qui choisit (revérifier, publier tel quel,
+  supprimer). Traduction et voix seulement après validation. Supplément mesuré : ≈ 4 ¢ par texte. Avant de changer le modèle ou les
+  consignes, rejouer le banc d'essai (`.github/text-qa.json` sur la branche `text-qa`). Bouton « Signaler une erreur » : plus tard.

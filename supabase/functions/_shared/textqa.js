@@ -7,7 +7,7 @@
 
 export const REVIEW_MODEL = "claude-opus-5-6";
 export const REVIEW_EFFORT = "medium";
-export const MAX_ROUNDS = 4; // relectures par version du texte
+export const MAX_ROUNDS = 6; // relectures par version du texte
 
 const TAG = /\[\[([^|\]]+)\|([^\]]+)\]\]/g;
 const L = "\\p{L}\\p{M}";
