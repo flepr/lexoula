@@ -96,7 +96,9 @@ const untagForm = (words, idx) => idx.map((i) => words[i].w).join(" ");
 export function sentences(p) {
   const hold = []; // les balises peuvent contenir un point ou des espaces
   const s = String(p).replace(TAG, (m) => { hold.push(m); return `\u0001${hold.length - 1}\u0002`; });
-  const parts = s.match(/[^.!;…]*(?:[.!;…]+[»”")]*|$)(?:\s+|$)/g)?.map((x) => x.trim()).filter(Boolean) ?? [s];
+  // fin de phrase : ponctuation forte, guillemet fermant éventuel, espace, puis majuscule, chiffre, tiret ou guillemet
+  // ouvrant (jamais avant une minuscule ou une virgule : « Πώς πάει;» τη ρώτησε)
+  const parts = s.split(/(?<=[.!;…][»”")]*[.,]?)(?<!,)\s+(?=[\p{Lu}\d«“"(—–-]|\u0001\d+\u0002)/u).map((x) => x.trim()).filter(Boolean);
   return parts.map((x) => x.replace(/\u0001(\d+)\u0002/g, (_m, i) => hold[Number(i)]));
 }
 
