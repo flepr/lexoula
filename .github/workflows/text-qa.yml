@@ -18,13 +18,23 @@ jobs:
       PROJECT_REF: bffjndnxeynyoseryfzs
     steps:
       - uses: actions/checkout@v4
+      # { "cleanup": true } dans text-qa.json : supprime seulement la branche de résultats
+      - id: mode
+        run: |
+          echo "cleanup=$(jq -r '.cleanup // false' .github/text-qa.json)" >> "$GITHUB_OUTPUT"
+          if [ "$(jq -r '.cleanup // false' .github/text-qa.json)" = "true" ]; then
+            git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" --delete text-qa-out
+          fi
       - uses: actions/setup-node@v4
+        if: steps.mode.outputs.cleanup != 'true'
         with:
           node-version: 22
       - uses: supabase/setup-cli@v1
+        if: steps.mode.outputs.cleanup != 'true'
         with:
           version: 2.122.1
       - name: Lire les textes
+        if: steps.mode.outputs.cleanup != 'true'
         run: |
           supabase link --project-ref "$PROJECT_REF" --password "$PGPASSWORD" > /dev/null 2>&1
           sudo apt-get install -y -qq postgresql-client > /dev/null 2>&1 || true
@@ -35,9 +45,10 @@ jobs:
               'lex', (select json_agg(json_build_object('id', id, 'gr', data->>'gr', 'en', data->'tr'->>'en')) from public.lexemes where status = 'ready'))" | tail -n 1 > /tmp/input.json
           wc -c /tmp/input.json
       - name: Rejouer la chaîne
+        if: steps.mode.outputs.cleanup != 'true'
         run: node .github/text-qa.mjs /tmp/input.json /tmp/out 2>&1 | tee /tmp/log.txt; mkdir -p /tmp/out; cp /tmp/log.txt /tmp/out/
       - name: Déposer les résultats
-        if: always()
+        if: always() && steps.mode.outputs.cleanup != 'true'
         run: |
           cd /tmp/out && git init -q -b text-qa-out
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
