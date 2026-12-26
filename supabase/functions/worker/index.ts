@@ -8,7 +8,10 @@
 //   example   : écrire la phrase d'exemple de l'autre palier (débutant A1-A2 / avancé B1-C2) pour des mots déjà prêts,
 //               avec sa traduction, son trou, ses leurres et l'exercice de forme ; le reste du mot ne change pas
 //   text      : écrire un texte grec (court ou long) avec les mots d'un groupe
-//   translate : traduire un texte dans une partie des 8 langues
+//   proofread : vérifier un texte avant publication (_shared/textqa.js) : contrôle technique et relecture phrase par phrase
+//               par un modèle plus puissant, corrections, nouvelle relecture du texte corrigé, jusqu'à ce qu'il soit propre ;
+//               sinon réécriture (une fois), puis texte retenu (« held ») et signalé à l'admin
+//   translate : traduire un texte dans une partie des 8 langues (payload.only : seulement certains paragraphes)
 //
 // Deux modes (colonne jobs.mode) :
 //   batch : par défaut. Les tâches sont regroupées dans un lot de l'API Message Batches (−50 %, prêt en général
@@ -19,6 +22,7 @@
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2.45.4";
 import { LANGS, LANG_NAMES, THEMES, THEME_HELP } from "../_shared/themes.ts";
+import { REVIEW_MODEL, REVIEW_EFFORT, REVIEW_SYSTEM, REVIEW_TOOL, reviewUser, applyReview, lintText, decide } from "../_shared/textqa.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -38,6 +42,8 @@ type Prepared = {
   user: string;
   tool: Tool;
   maxTokens: number;
+  model?: string;  // MODEL par défaut
+  effort?: string; // profondeur de réflexion (modèles qui réfléchissent toujours)
   ctx: Record<string, unknown>; // repris à la réception : enrich {ids}, text {chosen, kind}, translate {langs, n, kind}
 };
 type Usage = {
@@ -55,13 +61,13 @@ function buildParams(p: Prepared, cache: { system: boolean; shared: boolean }) {
   if (p.shared) content.push({ type: "text", text: p.shared, ...(cache.shared ? cc : {}) });
   content.push({ type: "text", text: `${p.user}\n\nReply only by calling the tool \`${p.tool.name}\` once, with the complete data. Do not write any other text.` });
   return {
-    model: MODEL,
+    model: p.model ?? MODEL,
     max_tokens: p.maxTokens,
     system: [{ type: "text", text: p.system, ...(cache.system ? cc : {}) }],
     tools: [p.tool],
     // Sonnet 5.5 refuse l'appel d'outil forcé : on laisse « auto » et on le demande dans le message
     tool_choice: { type: "auto" },
-    thinking: { type: "between_tools" },
+    ...(p.effort ? { output_config: { effort: p.effort } } : { thinking: { type: "between_tools" } }),
     messages: [{ role: "user", content }],
   };
 }
@@ -93,13 +99,16 @@ async function callDirect(params: Record<string, unknown>, toolName: string) {
 const PRICES: Record<string, { in: number; out: number; read: number }> = {
   "claude-sonnet-5-5": { in: 2, out: 10, read: 0.05 },
   "claude-sonnet-5": { in: 2, out: 10, read: 0.1 },
+  "claude-opus-5-6": { in: 4, out: 20, read: 0.05 },
   "claude-opus-5-5": { in: 4, out: 20, read: 0.05 },
   "claude-haiku-5-5": { in: 0.1, out: 0.5, read: 0.1 },
   "claude-fable-5-1": { in: 10, out: 50, read: 0.025 },
 };
 
-function costOf(u: Usage, mode: string) {
-  const p = PRICES[MODEL] ?? PRICES["claude-sonnet-5-5"];
+const modelOf = (job: Job) => (job.type === "proofread" ? REVIEW_MODEL : MODEL);
+
+function costOf(u: Usage, mode: string, model: string) {
+  const p = PRICES[model] ?? PRICES["claude-sonnet-5-5"];
   const w1h = u.cache_creation?.ephemeral_1h_input_tokens ?? 0;
   const w5m = u.cache_creation?.ephemeral_5m_input_tokens ?? Math.max(0, (u.cache_creation_input_tokens ?? 0) - w1h);
   const std = ((u.input_tokens ?? 0) * p.in + (u.cache_read_input_tokens ?? 0) * p.in * p.read
@@ -108,9 +117,9 @@ function costOf(u: Usage, mode: string) {
 }
 
 async function recordUsage(db: SupabaseClient, job: Job, ctx: Record<string, unknown> | null | undefined, mode: string, u: Usage) {
-  const { std, cost } = costOf(u, mode);
+  const { std, cost } = costOf(u, mode, modelOf(job));
   const { error } = await db.from("ai_usage").insert({
-    job_type: job.type, kind: (ctx?.kind as string) ?? null, mode, model: MODEL,
+    job_type: job.type, kind: (ctx?.kind as string) ?? null, mode, model: modelOf(job),
     units: Array.isArray(ctx?.ids) ? (ctx!.ids as unknown[]).length : 0,
     input_tokens: u.input_tokens ?? 0, output_tokens: u.output_tokens ?? 0,
     cache_read_tokens: u.cache_read_input_tokens ?? 0, cache_write_tokens: u.cache_creation_input_tokens ?? 0,
@@ -784,7 +793,8 @@ async function prepareText(db: SupabaseClient, job: Job): Promise<Prepared | nul
   const { data: items } = await db.from("list_items").select("list_id, lexeme_id, lexemes(id, status, data)").in("list_id", lists.map((l) => l.id));
   // mots « récents » : ceux des listes arrivées depuis le dernier texte du même type (leçon de la semaine, ou mots
   // ajoutés par l'élève), pour le texte court comme pour le long du dimanche ; à défaut, la dernière liste
-  const { data: lastOfKind } = await textsOf().eq("kind", kind).order("created_at", { ascending: false }).limit(1);
+  // (réécriture d'un texte recalé : il ne compte pas, sinon ses mots ne seraient plus « récents »)
+  const { data: lastOfKind } = await textsOf().eq("kind", kind).neq("id", String(job.payload.text_id ?? "00000000-0000-0000-0000-000000000000")).order("created_at", { ascending: false }).limit(1);
   const since = lastOfKind?.[0]?.created_at ? Date.parse(lastOfKind[0].created_at) : -Infinity;
   const recentLists = new Set(ownLists.filter((l) => l.texts !== false && Date.parse(l.created_at) > since).map((l) => l.id));
   if (job.payload.list_id) recentLists.add(String(job.payload.list_id));
@@ -832,7 +842,11 @@ ${chosen.map((w, i) => `${i + 1}. ${w.gr} — ${w.tr}`).join("\n")}`;
 }
 
 async function finishText(db: SupabaseClient, job: Job, ctx: Record<string, unknown> | null, out: Record<string, unknown> | null) {
-  if (!out || !ctx) return;
+  const rewriteOf = job.payload.text_id ? String(job.payload.text_id) : null; // texte recalé à la relecture
+  if (!out || !ctx) {
+    if (rewriteOf) await holdText(db, rewriteOf, "réécriture impossible", []);
+    return;
+  }
   const scope = scopeOf(job.payload);
   const kind = ctx.kind === "long" ? "long" : "short";
   const chosen = (ctx.chosen as string[]) ?? [];
@@ -848,126 +862,116 @@ async function finishText(db: SupabaseClient, job: Job, ctx: Record<string, unkn
   }).filter((p) => p.gr);
   if (!paragraphs.length) throw new Error("texte vide");
 
-  const { data: text, error } = await db.from("texts").insert({
-    ...scope, kind, title: nfc(out.title) || "Κείμενο", paragraphs, word_ids: [...used], status: "translating",
-  }).select("id").single();
+  const row = { kind, title: nfc(out.title) || "Κείμενο", paragraphs, word_ids: [...used], status: "translating", qa: null };
+  const { data: text, error } = rewriteOf
+    ? await db.from("texts").update({ ...row, title_tr: {} }).eq("id", rewriteOf).select("id").maybeSingle()
+    : await db.from("texts").insert({ ...scope, ...row }).select("id").single();
   if (error) throw error;
-  // relecture (grammaire, conjugaisons et accords des mots du vivier), puis traduction
-  await db.from("jobs").insert({ type: "proofread", mode: job.mode, payload: { text_id: text.id, ...scope } });
+  if (!text) return; // supprimé pendant la réécriture
+  // vérification complète avant toute traduction ; src : de quoi le réécrire une fois s'il est recalé
+  await db.from("jobs").insert({ type: "proofread", mode: job.mode, payload: {
+    text_id: text.id, ...scope, round: 1,
+    ...(rewriteOf ? { rewritten: true } : { src: { kind, list_id: job.payload.list_id ?? null } }),
+  } });
 }
 
-async function queueTranslate(db: SupabaseClient, textId: string, scope: TextScope, mode: string) {
+async function queueTranslate(db: SupabaseClient, textId: string, scope: TextScope, mode: string, only?: number[]) {
+  const part = only ? { only } : {};
   await db.from("jobs").insert([
-    { type: "translate", mode, payload: { text_id: textId, ...scope, langs: ["en", "fr", "de", "es"] } },
-    { type: "translate", mode, payload: { text_id: textId, ...scope, langs: ["it", "ru", "pl", "tr"] } },
+    { type: "translate", mode, payload: { text_id: textId, ...scope, ...part, langs: ["en", "fr", "de", "es"] } },
+    { type: "translate", mode, payload: { text_id: textId, ...scope, ...part, langs: ["it", "ru", "pl", "tr"] } },
   ]);
 }
 
-// ───────────────────────────────────────────── relecture des textes
-// Le texte est écrit en une passe à partir des formes de dictionnaire : un verbe peut rester à la
-// 1re personne (« ήθελε να μεταφέρω »). Un relecteur signale les fautes ; on n'applique que des
-// remplacements exacts et sûrs (balises conservées), le reste du texte ne bouge pas.
-const PROOF_SYSTEM = `You are a meticulous proofreader of Modern Greek and an experienced teacher. You check reading texts written for learners before they are published.
+// ───────────────────────────────────────────── vérification des textes (consignes et règles dans _shared/textqa.js)
+// payload : { text_id, group_id | owner_id, round, draft?, src?, rewritten?, existing? }
+//   draft    : texte corrigé à la relecture précédente (écrit dans la table seulement une fois validé, ou retenu)
+//   existing : texte déjà en ligne, revérifié : il reste en ligne, seuls les paragraphes corrigés sont retraduits
+type Draft = { title: string; paras: string[] };
+const tagIds = (paras: string[]) => [...new Set(paras.flatMap((p) => [...p.matchAll(/\[\[[^|\]]+\|([^\]]+)\]\]/g)].map((m) => m[1])))];
 
-The text re-uses vocabulary from the class. Each such word is tagged [[form in the text|N]], where N refers to the numbered word list (dictionary forms: verbs in the 1st person singular present, nouns in the nominative singular, adjectives in the masculine). The writer sometimes copies the dictionary form instead of inflecting it.
-
-Check every sentence, and above all every tagged word:
-- verbs: person and number agree with the subject; tense, aspect (imperfective/perfective after να, θα, ας) and mood fit the sentence;
-- nouns, adjectives, articles and participles: case, number and gender agree;
-- accents and spelling (monotonic), final -ν of articles and negations;
-- a tagged form must be a form of word N itself.
-Report only real errors, not style preferences. If the text is correct, return an empty list.
-
-For each error give the paragraph number, the exact wrong snippet copied character for character from the paragraph (including any [[…|N]] tag, and long enough to occur only once in that paragraph), and the corrected snippet (keep the tag with the same number around the corrected form).`;
-
-const PROOF_TOOL = {
-  name: "save_corrections",
-  description: "Save the corrections (an empty list if the text is correct).",
-  input_schema: {
-    type: "object",
-    properties: {
-      corrections: {
-        type: "array",
-        items: {
-          type: "object",
-          properties: {
-            paragraph: { type: "integer", description: "paragraph number, from 1" },
-            wrong: { type: "string", description: "exact snippet as it appears in the paragraph, tags included" },
-            right: { type: "string", description: "corrected snippet, same tags" },
-            reason: { type: "string", description: "short explanation in English" },
-          },
-          required: ["paragraph", "wrong", "right", "reason"],
-        },
-      },
-    },
-    required: ["corrections"],
-  },
-};
+async function holdText(db: SupabaseClient, textId: string, reason: string, issues: string[], draft?: Draft) {
+  const { data: text } = await db.from("texts").select("paragraphs").eq("id", textId).maybeSingle();
+  if (!text) return;
+  await db.from("texts").update({
+    status: "held", qa: { reason, issues: issues.slice(0, 20), at: stamp() },
+    ...(draft ? { title: draft.title, paragraphs: draft.paras.map((gr) => ({ gr, tr: {} })), word_ids: tagIds(draft.paras) } : {}),
+  }).eq("id", textId);
+  console.log(`texte ${textId} retenu : ${reason}`);
+}
 
 async function prepareProofread(db: SupabaseClient, job: Job): Promise<Prepared | null> {
   const textId = String(job.payload.text_id);
-  const { data: text } = await db.from("texts").select("id, title, kind, paragraphs, word_ids").eq("id", textId).maybeSingle();
+  const { data: text } = await db.from("texts").select("id, group_id, owner_id, title, kind, paragraphs").eq("id", textId).maybeSingle();
   if (!text) return null;
-  const ids = [...new Set([...(text.word_ids ?? []),
-    ...(text.paragraphs as { gr: string }[]).flatMap((p) => [...p.gr.matchAll(/\[\[[^|\]]+\|([^\]]+)\]\]/g)].map((m) => m[1]))])];
+  const cur = (job.payload.draft as Draft | undefined) ?? { title: text.title, paras: (text.paragraphs as { gr: string }[]).map((p) => p.gr) };
+  const ids = tagIds(cur.paras);
   const { data: lx } = ids.length ? await db.from("lexemes").select("id, data").in("id", ids) : { data: [] };
   const dict = new Map((lx ?? []).map((l: Record<string, any>) => [l.id, l.data ?? {}]));
   const num = new Map(ids.map((id, i) => [id, i + 1]));
-  const plain = (text.paragraphs as { gr: string }[]).map((p) =>
-    p.gr.replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, (_m, f: string, id: string) => `[[${f}|${num.get(id)}]]`));
-  const user = `Title: ${text.title}
-
-Word list (number. dictionary form — English meaning):
-${ids.map((id, i) => `${i + 1}. ${dict.get(id)?.gr ?? "?"} — ${dict.get(id)?.tr?.en ?? ""}`).join("\n")}
-
-${plain.map((p, i) => `Paragraph ${i + 1}:\n${p}`).join("\n\n")}`;
+  const paras = cur.paras.map((p) => p.replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, (_m, f: string, id: string) => `[[${f}|${num.get(id)}]]`));
+  let level = "";
+  if (text.group_id) level = String((await db.from("groups").select("level").eq("id", text.group_id).maybeSingle()).data?.level ?? "");
+  else if (text.owner_id) level = String((await db.rpc("user_level_of", { p_user: text.owner_id })).data ?? "");
+  const words = ids.map((id) => ({ gr: dict.get(id)?.gr ?? "?", en: dict.get(id)?.tr?.en ?? "" }));
   return {
-    system: PROOF_SYSTEM, user, tool: PROOF_TOOL, maxTokens: 3000,
-    ctx: { ids, kind: text.kind, plain },
+    system: REVIEW_SYSTEM, tool: REVIEW_TOOL, model: REVIEW_MODEL, effort: REVIEW_EFFORT, maxTokens: 24000,
+    user: reviewUser({ title: cur.title, level, paras, words, lint: lintText(paras, cur.title) }),
+    ctx: { ids, kind: text.kind, title: cur.title, paras },
   };
 }
 
 async function finishProofread(db: SupabaseClient, job: Job, ctx: Record<string, unknown> | null, out: Record<string, unknown> | null) {
-  const textId = String(job.payload.text_id);
-  const scope = scopeOf(job.payload);
-  const existing = !!job.payload.existing; // texte déjà traduit : on corrige le grec sans retraduire
+  if (!ctx || !out) return;
+  const textId = String(job.payload.text_id), scope = scopeOf(job.payload), existing = !!job.payload.existing;
+  const round = Number(job.payload.round) || 1;
   const { data: text } = await db.from("texts").select("id, title, paragraphs").eq("id", textId).maybeSingle();
   if (!text) return; // supprimé entre-temps
-  const ids = (ctx?.ids as string[]) ?? [];
-  const plain = ((ctx?.plain as string[]) ?? []).slice();
-  const tagNums = (s: string) => [...s.matchAll(/\[\[[^|\]]+\|(\d+)\]\]/g)].map((m) => m[1]).sort().join(",");
-  let applied = 0;
-  const log: string[] = [];
-  for (const c of ((out?.corrections as Record<string, unknown>[]) ?? [])) {
-    const i = Number(c.paragraph) - 1, wrong = nfc(c.wrong), right = nfc(c.right);
-    if (!(i >= 0 && i < plain.length) || !wrong || !right || wrong === right) continue;
-    if (plain[i].split(wrong).length !== 2) continue;           // introuvable ou ambigu : on n'y touche pas
-    if (tagNums(wrong) !== tagNums(right)) continue;             // balises perdues ou inventées
-    if (right.length > wrong.length * 2 + 20) continue;          // réécriture trop large
-    plain[i] = plain[i].replace(wrong, right);
-    applied++;
-    log.push(`§${i + 1} ${wrong} → ${right}`);
-    console.log(`relecture ${textId} §${i + 1}: ${wrong} → ${right} (${String(c.reason ?? "")})`);
+  const ids = ctx.ids as string[];
+  const r = applyReview({ title: String(ctx.title), paras: ctx.paras as string[] }, out);
+  const lint = lintText(r.paras, r.title);
+  const verdict = decide(round, r, lint);
+  const toIds = (s: string) => s.replace(/\[\[([^|\]]+)\|(\d+)\]\]/g, (_m, f: string, n: string) => ids[Number(n) - 1] ? `[[${f}|${ids[Number(n) - 1]}]]` : f);
+  const draft: Draft = { title: r.title, paras: r.paras.map(toIds) };
+  const issues = [
+    ...r.applied.map((c) => `§${c.p} ${c.wrong} → ${c.right} (${c.reason})`),
+    ...r.rejected.map((c) => `§${c.p} ${c.wrong} → ${c.right} (non appliqué : ${c.why})`),
+    ...lint.filter((x) => x.block).map((x) => `§${x.p} ${x.msg}`),
+  ].map((x) => x.replace(/\[\[([^|\]]+)\|\d+\]\]/g, "$1"));
+  // trace de la relecture (visible dans diagnose.yml)
+  await db.from("jobs").update({ ctx: { round, verdict, applied: issues, proposed: r.applied.length + r.rejected.length } }).eq("id", job.id);
+
+  if (verdict === "again") {
+    await db.from("jobs").insert({ type: "proofread", mode: job.mode, payload: { ...job.payload, round: round + 1, draft } });
+    return;
   }
-  if (applied) {
-    const toIds = (s: string) => s.replace(/\[\[([^|\]]+)\|(\d+)\]\]/g, (_m, f: string, n: string) => ids[Number(n) - 1] ? `[[${f}|${ids[Number(n) - 1]}]]` : f);
-    const before = (text.paragraphs as { gr: string; tr: Record<string, string> }[]);
-    if (before.length === plain.length) {
-      const paragraphs = before.map((p, i) => ({ ...p, gr: toIds(plain[i]) }));
-      await db.from("texts").update({ paragraphs }).eq("id", textId);
-      // copies identiques (classe de démonstration) : même correction, sans nouvel appel
-      const { data: twins } = await db.from("texts").select("id, paragraphs").eq("title", text.title).neq("id", textId);
-      for (const tw of twins ?? []) {
-        const tp = tw.paragraphs as { gr: string; tr: Record<string, string> }[];
-        if (tp.length === before.length && tp.every((p, i) => p.gr === before[i].gr)) {
-          await db.from("texts").update({ paragraphs: tp.map((p, i) => ({ ...p, gr: paragraphs[i].gr })) }).eq("id", tw.id);
-        }
-      }
-    }
+  if (verdict === "rewrite") {
+    const src = job.payload.src as { kind: string; list_id: string | null } | undefined;
+    if (existing) await db.from("texts").update({ qa: { reason: "revérification non concluante", issues: issues.slice(0, 20), at: stamp() } }).eq("id", textId);
+    else if (src && !job.payload.rewritten) {
+      await db.from("jobs").insert({ type: "text", mode: job.mode, payload: { ...scope, kind: src.kind, reason: "rewrite", text_id: textId, ...(src.list_id ? { list_id: src.list_id } : {}) } });
+    } else await holdText(db, textId, "encore des fautes après réécriture", issues, draft);
+    return;
   }
-  // trace des corrections appliquées (visible dans diagnose.yml)
-  await db.from("jobs").update({ ctx: { applied: log, proposed: ((out?.corrections as unknown[]) ?? []).length } }).eq("id", job.id);
-  if (!existing) await queueTranslate(db, textId, scope, job.mode);
+  // validé
+  const before = text.paragraphs as { gr: string; tr: Record<string, string> }[];
+  if (!existing) {
+    await db.from("texts").update({ title: draft.title, paragraphs: draft.paras.map((gr) => ({ gr, tr: {} })), word_ids: tagIds(draft.paras), qa: null }).eq("id", textId);
+    await queueTranslate(db, textId, scope, job.mode);
+    return;
+  }
+  if (before.length !== draft.paras.length) return;
+  const changed = draft.paras.map((gr, i) => (gr === before[i].gr ? -1 : i)).filter((i) => i >= 0);
+  if (!changed.length && draft.title === text.title) return;
+  const patch = (ps: typeof before) => ({ title: draft.title, paragraphs: ps.map((p, i) => ({ ...p, gr: draft.paras[i] })), word_ids: tagIds(draft.paras), qa: null });
+  // copies identiques (classe de démonstration) : même correction, sans nouvel appel (traductions recopiées par finishTranslate)
+  const { data: twins } = await db.from("texts").select("id, paragraphs").eq("title", text.title).neq("id", textId);
+  await db.from("texts").update(patch(before)).eq("id", textId);
+  for (const tw of twins ?? []) {
+    const tp = tw.paragraphs as typeof before;
+    if (tp.length === before.length && tp.every((p, i) => p.gr === before[i].gr)) await db.from("texts").update(patch(tp)).eq("id", tw.id);
+  }
+  if (changed.length) await queueTranslate(db, textId, scope, job.mode, changed);
 }
 
 const TRANSLATE_SYSTEM = `You translate Modern Greek reading texts for language learners. Translate faithfully and naturally (not word-for-word), paragraph by paragraph, keeping the same number of paragraphs, so a learner can check their understanding.`;
@@ -992,7 +996,8 @@ async function prepareTranslate(db: SupabaseClient, job: Job): Promise<Prepared 
   const langs = ((job.payload.langs as string[]) ?? []).filter((l) => (LANGS as readonly string[]).includes(l));
   const { data: text } = await db.from("texts").select("id, title, kind, paragraphs").eq("id", textId).maybeSingle();
   if (!text || !langs.length) return null;
-  const plain = (text.paragraphs as { gr: string }[]).map((p) => p.gr.replace(/\[\[([^|\]]+)\|[^\]]+\]\]/g, "$1"));
+  const only = job.payload.only as number[] | undefined; // texte en ligne corrigé : seulement les paragraphes changés
+  const plain = (text.paragraphs as { gr: string }[]).filter((_p, i) => !only || only.includes(i)).map((p) => p.gr.replace(/\[\[([^|\]]+)\|[^\]]+\]\]/g, "$1"));
   const user = `Translate into ${langs.map((l) => LANG_NAMES[l]).join(", ")}.
 
 Title: ${text.title}
@@ -1012,18 +1017,27 @@ async function finishTranslate(db: SupabaseClient, job: Job, ctx: Record<string,
   if (tp.length !== Number(ctx.n)) throw new Error(`nombre de paragraphes différent (${tp.length}/${ctx.n})`);
 
   // relire juste avant d'écrire (l'autre moitié des langues a pu arriver entre-temps)
-  const { data: fresh } = await db.from("texts").select("title_tr, paragraphs").eq("id", textId).maybeSingle();
+  const { data: fresh } = await db.from("texts").select("title, title_tr, paragraphs").eq("id", textId).maybeSingle();
   if (!fresh) return; // texte supprimé entre-temps
   const titleTr = { ...(fresh.title_tr ?? {}), ...(out.title as Record<string, string>) };
-  const paragraphs = (fresh.paragraphs as { gr: string; tr: Record<string, string> }[]).map((p, i) => ({
-    gr: p.gr, tr: { ...(p.tr ?? {}), ...Object.fromEntries(langs.map((l) => [l, nfc(tp[i]?.[l])])) },
-  }));
+  const only = job.payload.only as number[] | undefined;
+  const paragraphs = (fresh.paragraphs as { gr: string; tr: Record<string, string> }[]).map((p, i) => {
+    const k = only ? only.indexOf(i) : i;
+    return k < 0 ? p : { gr: p.gr, tr: { ...(p.tr ?? {}), ...Object.fromEntries(langs.map((l) => [l, nfc(tp[k]?.[l])])) } };
+  });
   const complete = LANGS.every((l) => titleTr[l] && paragraphs.every((p) => p.tr[l]));
   await db.from("texts").update({ title_tr: titleTr, paragraphs, status: complete ? "ready" : "translating" }).eq("id", textId);
+  if (only) { // copies identiques : mêmes traductions
+    const { data: twins } = await db.from("texts").select("id, paragraphs").eq("title", fresh.title).neq("id", textId);
+    for (const tw of twins ?? []) {
+      const p = tw.paragraphs as { gr: string }[];
+      if (p.length === paragraphs.length && p.every((x, i) => x.gr === paragraphs[i].gr)) await db.from("texts").update({ title_tr: titleTr, paragraphs }).eq("id", tw.id);
+    }
+  }
 }
 
 // ───────────────────────────────────────────── orchestration
-const TOOL_NAME: Record<string, string> = { enrich: "save_entries", example: "save_examples", cloze: "save_cloze_fixes", text: "save_text", proofread: "save_corrections", translate: "save_translation" };
+const TOOL_NAME: Record<string, string> = { enrich: "save_entries", example: "save_examples", cloze: "save_cloze_fixes", text: "save_text", proofread: REVIEW_TOOL.name, translate: "save_translation" };
 const stamp = () => new Date().toISOString();
 
 function prepare(db: SupabaseClient, job: Job, pools: Map<string, string[]>) {
@@ -1068,12 +1082,15 @@ async function failJob(db: SupabaseClient, job: Job, msg: string, toSync = false
     await db.from("lexemes").update({ status: "error", error: msg.slice(0, 300) }).in("id", ids).eq("status", "pending");
     if (job.payload.list_id) await afterListProgress(db, String(job.payload.list_id), job.mode);
   }
-  // relecture impossible : le texte part quand même en traduction, tel quel
+  // relecture ou réécriture impossible : le texte ne sort pas sans vérification (un texte déjà en ligne y reste)
   if (final && job.type === "proofread" && job.payload.text_id && !job.payload.existing) {
-    await queueTranslate(db, String(job.payload.text_id), scopeOf(job.payload), job.mode);
+    await holdText(db, String(job.payload.text_id), `relecture impossible : ${msg.slice(0, 200)}`, []);
   }
-  if (final && job.type === "translate" && job.payload.text_id) {
-    await db.from("texts").update({ status: "error" }).eq("id", String(job.payload.text_id));
+  if (final && job.type === "text" && job.payload.text_id) {
+    await holdText(db, String(job.payload.text_id), `réécriture impossible : ${msg.slice(0, 200)}`, []);
+  }
+  if (final && job.type === "translate" && job.payload.text_id && !job.payload.only) {
+    await db.from("texts").update({ status: "error", qa: { reason: `traduction impossible : ${msg.slice(0, 200)}`, issues: [], at: stamp() } }).eq("id", String(job.payload.text_id));
   }
 }
 

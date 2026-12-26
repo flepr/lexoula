@@ -94,6 +94,11 @@ export function planUser(u, ctx) {
     const c = Date.parse(iso), joined = u.groups.get(gid);
     return joined != null && c > Date.parse(joined) && c > since && now - c < FRESH_MS;
   };
+  // texte retenu par la vérification automatique (administrateur seulement)
+  for (const x of u.admin ? ctx.held || [] : []) {
+    if (u.logged.has(`held|${x.id}`)) continue;
+    out.push({ kind: "held", ref: x.id, key: "held", vars: { t: x.title }, seed, url: "./", tag: `lexoula-held-${x.id}`, ttl: 24 * 3600 });
+  }
   if (notif.words !== false) {
     for (const l of ctx.lists) {
       if (!fresh(l.created_at, l.group_id) || !(l.n > 0) || l.pending > 0 || u.logged.has(`words|${l.id}`)) continue;

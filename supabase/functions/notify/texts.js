@@ -20,6 +20,7 @@ const T = {
     bye: "We'll stop the reminders so we don't bother you. Λεξούλα is here whenever you want. Καλή συνέχεια!",
     words: { one: "{t}: {n} new word is ready.", other: "{t}: {n} new words are ready." },
     text: "New text to read: “{t}” 📖",
+    held: "A text needs your review: “{t}”.",
     test: "Notifications are working ✓",
   },
   fr: {
@@ -34,6 +35,7 @@ const T = {
     bye: "On arrête les rappels pour ne pas t'embêter. Λεξούλα t'attend quand tu veux. Καλή συνέχεια !",
     words: { one: "{t} : {n} nouveau mot est prêt.", other: "{t} : {n} nouveaux mots sont prêts." },
     text: "Nouveau texte à lire : « {t} » 📖",
+    held: "Un texte est à examiner : « {t} ».",
     test: "Les notifications fonctionnent ✓",
   },
   de: {
@@ -48,6 +50,7 @@ const T = {
     bye: "Wir hören mit den Erinnerungen auf, um dich nicht zu stören. Λεξούλα ist da, wann immer du willst. Καλή συνέχεια!",
     words: { one: "{t}: {n} neues Wort ist bereit.", other: "{t}: {n} neue Wörter sind bereit." },
     text: "Neuer Text zum Lesen: „{t}“ 📖",
+    held: "Ein Text wartet auf deine Durchsicht: „{t}“.",
     test: "Benachrichtigungen funktionieren ✓",
   },
   es: {
@@ -62,6 +65,7 @@ const T = {
     bye: "Dejamos de enviarte recordatorios para no molestarte. Λεξούλα te espera cuando quieras. Καλή συνέχεια!",
     words: { one: "{t}: {n} palabra nueva está lista.", other: "{t}: {n} palabras nuevas están listas." },
     text: "Nuevo texto para leer: «{t}» 📖",
+    held: "Hay un texto por revisar: «{t}».",
     test: "Las notificaciones funcionan ✓",
   },
   it: {
@@ -76,6 +80,7 @@ const T = {
     bye: "Smettiamo di mandarti promemoria per non disturbarti. Λεξούλα ti aspetta quando vuoi. Καλή συνέχεια!",
     words: { one: "{t}: {n} parola nuova è pronta.", other: "{t}: {n} parole nuove sono pronte." },
     text: "Nuovo testo da leggere: «{t}» 📖",
+    held: "Un testo da esaminare: «{t}».",
     test: "Le notifiche funzionano ✓",
   },
   ru: {
@@ -90,6 +95,7 @@ const T = {
     bye: "Мы больше не будем присылать напоминания, чтобы не беспокоить тебя. Λεξούλα ждёт тебя, когда захочешь. Καλή συνέχεια!",
     words: { one: "{t}: готово {n} новое слово.", few: "{t}: готовы {n} новых слова.", many: "{t}: готовы {n} новых слов.", other: "{t}: готовы {n} новых слова." },
     text: "Новый текст для чтения: «{t}» 📖",
+    held: "Текст ждёт проверки: «{t}».",
     test: "Уведомления работают ✓",
   },
   pl: {
@@ -104,6 +110,7 @@ const T = {
     bye: "Przestajemy wysyłać przypomnienia, żeby ci nie przeszkadzać. Λεξούλα czeka, kiedy tylko zechcesz. Καλή συνέχεια!",
     words: { one: "{t}: {n} nowe słowo jest gotowe.", few: "{t}: {n} nowe słowa są gotowe.", many: "{t}: {n} nowych słów jest gotowych.", other: "{t}: {n} nowego słowa jest gotowe." },
     text: "Nowy tekst do przeczytania: „{t}” 📖",
+    held: "Tekst do przejrzenia: „{t}”.",
     test: "Powiadomienia działają ✓",
   },
   tr: {
@@ -118,6 +125,7 @@ const T = {
     bye: "Seni rahatsız etmemek için hatırlatmaları durduruyoruz. Λεξούλα istediğin zaman seni bekliyor. Καλή συνέχεια!",
     words: { other: "{t}: {n} yeni kelime hazır." },
     text: "Okunacak yeni metin: “{t}” 📖",
+    held: "İncelemen gereken bir metin var: “{t}”.",
     test: "Bildirimler çalışıyor ✓",
   },
   el: {
@@ -132,6 +140,7 @@ const T = {
     bye: "Σταματάμε τις υπενθυμίσεις για να μη σε ενοχλούμε. Η Λεξούλα σε περιμένει όποτε θέλεις. Καλή συνέχεια!",
     words: { one: "{t}: {n} νέα λέξη είναι έτοιμη.", other: "{t}: {n} νέες λέξεις είναι έτοιμες." },
     text: "Νέο κείμενο για διάβασμα: «{t}» 📖",
+    held: "Ένα κείμενο περιμένει τον έλεγχό σου: «{t}».",
     test: "Οι ειδοποιήσεις λειτουργούν ✓",
   },
 };

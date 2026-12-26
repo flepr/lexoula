@@ -31,6 +31,8 @@ export function lintText(paras, title = "") {
     const plain = untag(s);
     if (!plain.trim()) { add(p, "empty", "empty paragraph"); return; }
     if (/[\uFFFD\u0000-\u0008\u000B-\u001F]/.test(s)) add(p, "char", `damaged character: "${around(plain, plain.search(/[\uFFFD\u0000-\u0008\u000B-\u001F]/))}"`);
+    const poly = plain.search(/[\u1F00-\u1FFF]/); // accents anciens, apostrophe « ᾽ » : l'appli est en monotonique
+    if (poly >= 0) add(p, "poly", `old polytonic character "${plain[poly]}" in "${around(plain, poly)}" (use the modern letter, or ' for an apostrophe)`);
     if (/\[\[|\]\]|\|/.test(plain)) add(p, "tag", `broken tag: "${around(plain, plain.search(/\[\[|\]\]|\|/))}"`);
     const glued = new RegExp(`[${L}]\\[\\[|\\]\\][${L}]`, "u").exec(s);
     if (glued) add(p, "glued", `tag stuck to a word: "${untagSafe(s.slice(Math.max(0, glued.index - 20), glued.index + 25))}"`);
@@ -90,6 +92,21 @@ export function lintText(paras, title = "") {
 const around = (s, i) => s.slice(Math.max(0, i - 20), i + 25);
 const untagSafe = (s) => s.replace(/\|[^\]]*(\]\])?/g, "$1");
 const untagForm = (words, idx) => idx.map((i) => words[i].w).join(" ");
+
+// mots accentués sur l'antépénultième suivis de μου, του, της… : second accent à vérifier (η άσκησή της), sauf si le
+// petit mot est un article ou se rattache à la suite ; seul le relecteur peut trancher, on lui donne la liste
+const DIPH = /ου|ού|αι|αί|ει|εί|οι|οί|υι|υί|αυ|αύ|ευ|εύ/g, ACUTE = /[άέήίόύώΐΰ]/;
+export function encliticHints(paras) {
+  const out = [];
+  paras.forEach((raw, i) => {
+    for (const m of untag(raw).matchAll(new RegExp(`([${L}]+) (μου|σου|του|της|μας|σας|τους)(?![${L}])`, "gu"))) {
+      const v = [...m[1].toLowerCase().normalize("NFC").replace(DIPH, (d) => (ACUTE.test(d) ? "ά" : "α")).matchAll(/[αεηιουωάέήίόύώϊϋΐΰ]/g)].map((x) => ACUTE.test(x[0]));
+      const marks = v.filter(Boolean).length, fromEnd = v.length - v.indexOf(true);
+      if (marks === 1 && fromEnd === 3) out.push({ p: i + 1, w: m[0] });
+    }
+  });
+  return out;
+}
 
 // ───────────────────────────────────────────── relecture phrase par phrase
 // découpe d'un paragraphe balisé en phrases (balises jamais coupées)
@@ -156,7 +173,7 @@ export const REVIEW_TOOL = {
 
 // paras : balises numérotées ; words : [{ gr, en }] (numéro = rang + 1)
 export function reviewUser({ title, level, paras, words, lint }) {
-  const flagged = (lint ?? []).filter((x) => x.block);
+  const flagged = (lint ?? []).filter((x) => x.block), hints = encliticHints(paras);
   return `Level of the class: ${level || "?"}
 
 Word list (number. dictionary form — English meaning):
@@ -170,7 +187,10 @@ Title
 ${paras.map((p, i) => `Paragraph ${i + 1}\n${sentences(p).map((s, j) => `${i + 1}.${j + 1}  ${s}`).join("\n")}`).join("\n\n")}${flagged.length ? `
 
 An automatic check found these technical problems, which must all be corrected:
-${flagged.map((x) => `- ${x.p ? `paragraph ${x.p}` : "title"}: ${x.msg}`).join("\n")}` : ""}`;
+${flagged.map((x) => `- ${x.p ? `paragraph ${x.p}` : "title"}: ${x.msg}`).join("\n")}` : ""}${hints.length ? `
+
+Second accent: decide for each of these whether the small word is a possessive attached to the word before it (then the second accent is missing) or an article or pronoun belonging to what follows (then it is correct):
+${hints.map((x) => `- paragraph ${x.p}: ${x.w}`).join("\n")}` : ""}`;
 }
 
 const nums = (s) => [...s.matchAll(TAG)].map((m) => m[2]);

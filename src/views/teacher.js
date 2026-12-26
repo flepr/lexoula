@@ -91,7 +91,7 @@ async function renderGroup(el, g) {
     <div class="card stack"><span class="eyebrow">${esc(t("texts_tab"))}</span>
       <label class="setting switch"><span>${esc(t("texts_auto"))}<small class="muted" id="stah">${esc(autoTextsHelp(g))}</small></span><input type="checkbox" id="sta" ${g.texts_enabled ? "checked" : ""}></label>
       <div class="btnrow"><button class="btn ghost small" data-gen="short">${esc(t("gen_short"))}</button><button class="btn ghost small" data-gen="long">${esc(t("gen_long"))}</button></div>
-      ${texts.map((x) => `<div class="setting"><span><b lang="el">${esc(x.title)}</b><br><span class="muted small">${esc(x.kind === "long" ? t("long_text") : t("short_text"))} · ${esc(fmtDate(x.created_at))}${x.status !== "ready" ? " · " + esc(t("text_preparing")) : ""}</span></span>
+      ${texts.map((x) => `<div class="setting"><span><b lang="el">${esc(x.title)}</b><br><span class="muted small">${esc(x.kind === "long" ? t("long_text") : t("short_text"))} · ${esc(fmtDate(x.created_at))}${x.status !== "ready" ? " · " + esc(t(x.status === "translating" ? "text_preparing" : "text_held")) : ""}</span></span>
         <button class="btn small ghost dangertext" data-deltext="${esc(x.id)}">${esc(t("delete"))}</button></div>`).join("")}
     </div>
 
@@ -224,11 +224,13 @@ async function renderAdmin(box) {
   // pause générale des textes : réglage rarement utilisé, tout en bas de l'onglet (demande de Fabien, 13/11/2026)
   box.innerHTML = `<div class="card stack" id="freebox"><span class="eyebrow">${esc(t("admin"))} · ${esc(t("free_title"))}</span>
       <p class="small">${esc(t("free_admin_help"))}</p><div id="freec" class="muted small">${esc(t("loading"))}</div></div>
+    <div id="heldbox"></div>
     <div class="card stack"><span class="eyebrow">${esc(t("admin"))} · ${esc(t("users"))}</span><div id="ul" class="muted small">${esc(t("loading"))}</div></div>
     <div class="card stack"><span class="eyebrow">${esc(t("admin"))} · ${esc(t("texts_tab"))}</span>
       <label class="setting switch"><span>${esc(t("texts_auto_all"))}<small class="muted" id="tpah">${esc(t("loading"))}</small></span><input type="checkbox" id="tpa" disabled></label></div>`;
   wireTextsPause(box);
   wireFreeCode(box);
+  wireHeldTexts(box.querySelector("#heldbox"));
   const { data, error } = await sb.rpc("admin_list_users");
   const ul = box.querySelector("#ul");
   if (error) { ul.textContent = t("error_generic"); return; }
@@ -277,6 +279,32 @@ async function wireFreeCode(box) {
   const { data, error } = await sb.rpc("admin_free_code");
   if (error || !data) { c.textContent = t("error_generic"); return; }
   draw(data);
+}
+
+// administrateur : textes retenus par la vérification automatique (carte affichée seulement s'il y en a)
+async function wireHeldTexts(box) {
+  const { data, error } = await sb.rpc("admin_held_texts");
+  if (error || !data?.length) { box.innerHTML = ""; return; }
+  const plain = (s) => String(s || "").replace(/\[\[([^|\]]+)\|[^\]]+\]\]/g, "$1");
+  box.innerHTML = `<div class="card stack"><span class="eyebrow">${esc(t("admin"))} · ${esc(t("held_title"))}</span>
+    <p class="small">${esc(t("held_help"))}</p>
+    ${data.map((x) => `<details class="stack"><summary><b lang="el">${esc(x.title)}</b><br><span class="muted small">${esc(x.group_name || t("my_words_text"))} · ${esc(fmtDate(x.created_at))}${x.status === "ready" ? " · " + esc(t("held_online")) : ""}</span></summary>
+      ${x.qa?.reason ? `<p class="small errtext" lang="fr">${esc(x.qa.reason)}</p>` : ""}
+      ${(x.qa?.issues || []).length ? `<ul class="small">${x.qa.issues.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}
+      ${(x.paragraphs || []).map((p) => `<p lang="el">${esc(plain(p))}</p>`).join("")}
+      <div class="btnrow"><button class="btn small" data-held="recheck" data-id="${esc(x.id)}">${esc(t("held_recheck"))}</button>
+        <button class="btn small ghost" data-held="publish" data-id="${esc(x.id)}">${esc(t(x.status === "ready" ? "held_keep" : "held_publish"))}</button>
+        <button class="btn small ghost dangertext" data-held="delete" data-id="${esc(x.id)}">${esc(t("delete"))}</button></div></details>`).join("")}</div>`;
+  box.querySelectorAll("[data-held]").forEach((b) => (b.onclick = async () => {
+    const act = b.dataset.held;
+    if (act !== "recheck" && !(await confirmBox(b.textContent + " ?", b.textContent, t("cancel")))) return;
+    b.disabled = true;
+    const { error: err } = await sb.rpc("admin_text_action", { p_text: b.dataset.id, p_action: act });
+    if (err) { b.disabled = false; return toast(errMsg(err)); }
+    toast(t("saved"));
+    await loadTexts();
+    wireHeldTexts(box);
+  }));
 }
 
 // administrateur : pause des textes automatiques dans toutes les classes (case cochée = textes actifs)

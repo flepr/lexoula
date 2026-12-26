@@ -79,8 +79,8 @@ async function run(db: SupabaseClient) {
   const byUser = new Map<string, Sub[]>();
   for (const s of subs as Sub[]) byUser.set(s.user_id, [...(byUser.get(s.user_id) ?? []), s]);
 
-  const profiles = (await inChunks<{ id: string; native_lang: string; settings: Record<string, unknown> }>([...byUser.keys()],
-    (c) => db.from("profiles").select("id, native_lang, settings").in("id", c)))
+  const profiles = (await inChunks<{ id: string; role: string; native_lang: string; settings: Record<string, unknown> }>([...byUser.keys()],
+    (c) => db.from("profiles").select("id, role, native_lang, settings").in("id", c)))
     .filter((p) => (p.settings?.notif as { on?: boolean } | undefined)?.on);
   if (!profiles.length) return { users: 0, sent: 0 };
   const ids = profiles.map((p) => p.id);
@@ -111,10 +111,15 @@ async function run(db: SupabaseClient) {
       (c) => db.from("texts").select("id, group_id, owner_id, title, created_at").eq("status", "ready").in("owner_id", c).gte("created_at", freshFrom)),
   ];
 
+  // textes retenus ou en échec depuis moins de 3 jours : signalés à l'admin
+  const { data: held } = profiles.some((p) => p.role === "admin")
+    ? await db.from("texts").select("id, title").in("status", ["held", "error"]).gte("created_at", freshFrom) : { data: [] };
+
   let sent = 0;
   for (const p of profiles) {
     const u = {
       id: p.id,
+      admin: p.role === "admin",
       notif: p.settings.notif,
       size: Number(p.settings.size) || 15,
       activity: new Map(activity.filter((a) => a.user_id === p.id).map((a) => [a.day, a.n] as [string, number])),
@@ -122,7 +127,7 @@ async function run(db: SupabaseClient) {
       logged: new Set(logs.filter((l) => l.user_id === p.id).map((l) => `${l.kind}|${l.ref}`)),
     };
     const lang = uiLang(p);
-    for (const n of planUser(u, { now, lists, texts }) as Note[]) {
+    for (const n of planUser(u, { now, lists, texts, held: held ?? [] }) as Note[]) {
       // réserver l'envoi d'abord : deux passages simultanés ne peuvent pas envoyer deux fois
       const { data: took, error: e } = await db.from("notif_log")
         .upsert({ user_id: p.id, kind: n.kind, ref: n.ref }, { onConflict: "user_id,kind,ref", ignoreDuplicates: true }).select("ref");
