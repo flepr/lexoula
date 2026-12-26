@@ -1,6 +1,6 @@
 # Λεξούλα — état du projet
 
-Mis à jour le 25/12/2026. Document vivant : à mettre à jour à la fin de chaque session de travail
+Mis à jour le 26/12/2026. Document vivant : à mettre à jour à la fin de chaque session de travail
 (voir `CLAUDE.md`). Décisions : `docs/DECISIONS.md`. Réglages des services : `docs/CONFIGURATION.md`.
 
 ## En bref
@@ -43,7 +43,9 @@ Objectif : mise en service pour le groupe Ομαδικό Β2 début novembre 202
 ## Bloqué ou en attente
 | Sujet | Bloqué par | Prochaine action |
 |---|---|---|
-| Audio : rattrapage en cours depuis le 25/12 | Limite Google (≈ 100 fichiers par jour) | Rien à faire : fin prévue vers le 31/12. Les deux paragraphes refusés par le filtre « SAFETY » (textes des 15/11 et 22/11) sont relancés ; à vérifier le 26/12 |
+| Audio : rattrapage en cours depuis le 25/12 | Limite Google (≈ 100 fichiers par jour) | Rien à faire : fin prévue vers le 31/12. Tous les textes ont leur voix (vérifié le 26/12) |
+| **Crédits Anthropic épuisés depuis le 26/12** | Fabien | Racheter des crédits (platform.claude.com, Billing) : sans eux, ni nouveaux mots ni nouveaux textes. Rien n'était en attente au moment de la panne |
+| Vérification des textes avant publication | Accord de Fabien, crédits Anthropic | Prête sur la branche `text-qa` (non déployée) : fusionner dans `main`, puis revérifier les textes en ligne |
 | Texte « Το επετειακό τεύχος » (Γ1, 03/12) jamais publié | Fabien | Traductions en échec le 03/12 (crédits Anthropic épuisés ce matin-là, revenus depuis) ; à relancer si Fabien le souhaite |
 | Fin de bascule vers `app.lexoula.gr` | Fabien | Réinstaller les icônes d'écran d'accueil existantes (Fabien, proches de la classe de démo, Στέφανος) ; plus tard, retirer `flepr.github.io/lexoula/**` des Redirect URLs Supabase |
 | Redirection `contact@lexoula.gr` → me.com | Fabien (Gandi) | MX en place ; créer la redirection dans la rubrique e-mail du domaine |
@@ -88,6 +90,7 @@ Objectif : mise en service pour le groupe Ομαδικό Β2 début novembre 202
 - Domaine `lexoula.gr` : renouvellement annuel chez Gandi.
 
 ## Journal
+- **26/12/2026** — Vérification des textes avant publication (demande de Fabien), construite et testée sur la branche `text-qa`, **pas en ligne**. Chaîne (`_shared/textqa.js`) : contrôle technique sans IA, relecture phrase par phrase par `claude-opus-5-6`, nouvelle relecture du texte corrigé (4 au plus), une réécriture, puis texte retenu (`held`) avec carte et notification pour l'admin ; traduction et voix seulement après validation. Banc d'essai (`.github/text-qa.mjs`, workflow `text-qa.yml`) sur les 44 textes tels qu'écrits par l'IA : 31 des 32 paragraphes fautifs du 25/12 retrouvés, une soixantaine de corrections de plus dans des paragraphes que la relecture du 25/12 avait laissés, aucune faute introduite (75 phrases modifiées relues), aucun texte recalé ; 1,85 $ pour 44 textes, soit 4,2 ¢ par texte. Le raté (« πρακτική άσκησή της ») est désormais signalé au relecteur (non rejoué : crédits épuisés). Constat au passage : l'ancienne relecture avait introduit une faute (« επιβεβαίωσε » → « επιβεβαιώθηκε »). Les essais (≈ 2,3 $) ont épuisé les crédits Anthropic.
 - **25/12/2026 (suite)** — Version **2.1.5** (correctif) : relecture des 44 textes différents par Claude (demande de Fabien), 32 paragraphes corrigés dans 20 textes (35 avec les copies de la classe de démo), migration `20261225000000_proofread_all_texts.sql` (remplace un paragraphe seulement s'il est identique à l'original). Deux textes étaient très abîmés : « Ο παλαιοπώλης του λιμανιού » (forme de dictionnaire laissée devant la forme fléchie) et « Η θεατρική ομάδα της γειτονιάς » (chaque mot de la leçon écrit deux fois, collé, y compris dans l'audio). Le reste : accords, temps, accents d'enclise, tournures ; traductions ajustées quand le sens change. La relecture automatique (`proofread`) n'avait pas vu ces doublons : aucun contrôle ajouté pour l'instant. Filtre « SAFETY » de Google : refus aléatoires sur des textes banals (un paragraphe refusé à 15 h 15 est passé tel quel à 15 h 18) ; la fonction `audio` essaie désormais l'autre modèle aussitôt (pas encore observé en réel). 16 paragraphes déjà enregistrés sont à refaire.
 - **25/12/2026** — Audio relancé : Fabien a racheté 5 € de crédits Gemini. Pause de 6 h levée à la main (`pause_until` retiré de `app_config.audio_state`), génération repartie aussitôt : 24 fichiers en 3 minutes, sans erreur. Au départ, il manquait toujours 551 fichiers (214 mots sur 952, 242 phrases d'exemple, 71 paragraphes dans 15 textes). Aucun changement de code.
 - **22/12/2026** — Mots sans voix (signalé par Fabien) : crédits Gemini épuisés depuis le 03/12 à 8 h 18 (HTTP 402), aucun fichier audio créé depuis ; la fonction réessaie toutes les 6 h. Il manque 551 fichiers (238 de mots, 242 de phrases d'exemple, 71 paragraphes), soit ≈ 2 $ : 214 mots sur 952, dont Β2 leçons 11 et 12, Γ1 leçons 7 à 12, et tous les textes depuis le 03/12. Deux paragraphes (textes des 15/11 et 22/11) abandonnés après trois refus du filtre « SAFETY » de Google. Enrichissement des mots et textes (Claude) non touché. Aucun changement de code.
